@@ -45,7 +45,16 @@ struct StateKeyHash {
 class MetroXSolver {
 public:
     MetroXSolver(const Scenario& sc) : scenario(sc), map(sc.map) {
+        max_states_budget = sc.settings.max_states;
         precalculate();
+    }
+
+    void set_max_states(uint64_t budget) {
+        max_states_budget = budget;
+    }
+
+    uint64_t get_max_states() const {
+        return max_states_budget;
     }
 
     Solution solve(bool verbose = true) {
@@ -95,7 +104,7 @@ private:
     } best_solution_breakdown;
 
     uint64_t states_evaluated = 0;
-    static constexpr uint64_t MAX_STATES_BUDGET = 250000;
+    uint64_t max_states_budget = 250000;
     std::unordered_map<StateKey, int, StateKeyHash> transposition_table;
 
     // Precalculated remaining transfer and free card counts per turn
@@ -373,7 +382,7 @@ private:
     }
 
     void dfbnb(BoardState state, int turn, std::vector<Move>& current_path) {
-        if (states_evaluated >= MAX_STATES_BUDGET) {
+        if (max_states_budget > 0 && states_evaluated >= max_states_budget) {
             return; // Search budget reached; preserve best solution found!
         }
         states_evaluated++;

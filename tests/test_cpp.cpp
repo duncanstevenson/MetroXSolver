@@ -348,6 +348,34 @@ bool test_end_to_end_solver() {
     return true;
 }
 
+// Test 12: Customizable search state budget
+bool test_custom_max_states_budget() {
+    std::string text = 
+        "[MAP]\n"
+        "LineA | 2 | 6 | 3 | S1 S2 S3 S4\n"
+        "LineB | 2 | 4 | 2 | S4 S5 S6\n"
+        "\n"
+        "[SETTINGS]\n"
+        "max_states: 50\n"
+        "\n"
+        "[TURNS]\n"
+        "3 2 3\n";
+
+    Scenario sc = parse_scenario_string(text);
+    ASSERT_EQ(sc.settings.max_states, (uint64_t)50);
+
+    MetroXSolver solver(sc);
+    ASSERT_EQ(solver.get_max_states(), (uint64_t)50);
+    Solution sol = solver.solve(false);
+    ASSERT_TRUE(sol.states_evaluated <= (uint64_t)60);
+
+    // Verify dynamic setter
+    solver.set_max_states(100);
+    ASSERT_EQ(solver.get_max_states(), (uint64_t)100);
+
+    return true;
+}
+
 int main() {
     std::cout << "========================================\n";
     std::cout << "       METRO X C++ TEST SUITE           \n";
@@ -364,6 +392,7 @@ int main() {
     RUN_TEST(test_route_completion_timing);
     RUN_TEST(test_upper_bound_pruning_with_free_cards);
     RUN_TEST(test_end_to_end_solver);
+    RUN_TEST(test_custom_max_states_budget);
 
     std::cout << "========================================\n";
     std::cout << "Tests Passed: " << g_tests_passed << " / " << g_tests_run << "\n";

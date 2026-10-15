@@ -29,6 +29,9 @@ LineB | 3 | 8 | 4 | S6 S3 S7 S8 S9
 # Set to false to force using all available squares unless blocked.
 allow_short_use: true
 
+# Search state budget limit (default: 250000, 0 = unlimited)
+max_states: 250000
+
 [OPPONENTS]
 # RouteName : turn_completed (1-indexed)
 # If omitted or unlisted, defaults to None (Gold is always available)
@@ -62,6 +65,9 @@ g++ -O3 -std=c++20 -I src src/main.cpp -o metrox_solver.exe
 
 # Strict mode: forces maximal fill (disallows voluntary short uses)
 .\metrox_solver.exe scenarios/sample_game.txt --strict
+
+# Custom search state budget (e.g. 500,000 states, or 0 for unlimited)
+.\metrox_solver.exe scenarios/sample_game.txt --max-states 500000
 ```
 
 ---

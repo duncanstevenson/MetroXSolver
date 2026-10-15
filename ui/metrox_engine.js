@@ -59,6 +59,7 @@
     const oppFinishMap = {};
     const turns = [];
     let allowShortUse = true;
+    let maxStatesBudget = 250000;
 
     for (let rawLine of lines) {
       const line = rawLine.trim();
@@ -95,6 +96,8 @@
             allowShortUse = (v === 'true' || v === '1' || v === 'yes');
           } else if (k === 'disable_short_use' || k === 'strict_fill' || k === 'force_full_fill') {
             allowShortUse = !(v === 'true' || v === '1' || v === 'yes');
+          } else if (k === 'max_states' || k === 'max_states_budget' || k === 'budget' || k === 'states_budget') {
+            maxStatesBudget = parseInt(v, 10);
           }
         }
       } else if (currentSection === 'TURNS') {
@@ -166,7 +169,8 @@
       turns,
       opponent_finish_turns: opponentFinishTurns,
       settings: {
-        allow_short_use: allowShortUse
+        allow_short_use: allowShortUse,
+        max_states: maxStatesBudget
       }
     };
   }
@@ -176,6 +180,9 @@
       this.scenario = scenario;
       this.map = scenario.map;
       this.settings = scenario.settings;
+      this.maxStatesBudget = (this.settings && this.settings.max_states !== undefined) 
+        ? this.settings.max_states 
+        : 250000;
 
       const T = this.scenario.turns.length;
       this.remainingTransfers = new Array(T + 1).fill(0);
@@ -532,7 +539,7 @@
     }
 
     dfbnb(state, turn, currentPath) {
-      if (this.statesEvaluated >= 200000) return;
+      if (this.maxStatesBudget > 0 && this.statesEvaluated >= this.maxStatesBudget) return;
       this.statesEvaluated++;
 
       if (turn === this.scenario.turns.length) {
@@ -658,6 +665,9 @@
     const scenario = parseScenario(scenarioText);
     if (options.allow_short_use !== undefined) {
       scenario.settings.allow_short_use = options.allow_short_use;
+    }
+    if (options.max_states !== undefined) {
+      scenario.settings.max_states = options.max_states;
     }
     const solver = new MetroXSolver(scenario);
     return solver.solve();

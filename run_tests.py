@@ -84,7 +84,7 @@ def run_js_tests():
         if match:
             test_output = match.group(1).strip()
             print(test_output)
-            if "Tests Passed: 11 / 11" in test_output or "FAILED" not in test_output:
+            if "FAILED" not in test_output and "Tests Passed:" in test_output:
                 print("\n[OK] JavaScript Test Suite Passed (via Headless Browser)!")
                 return True
             else:

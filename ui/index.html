@@ -87,8 +87,9 @@
       </section>
 
       <!-- Settings -->
-      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm">
-        <h2 class="text-base font-semibold text-white mb-2">Solver Settings</h2>
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+        <h2 class="text-base font-semibold text-white">Solver Settings</h2>
+        
         <label class="flex items-center justify-between cursor-pointer p-2.5 rounded-xl hover:bg-slate-800/50 transition">
           <div>
             <div class="text-sm font-medium text-slate-200">Force Full-Fill (Strict Mode)</div>
@@ -96,6 +97,17 @@
           </div>
           <input type="checkbox" id="setting-strict" class="w-4 h-4 accent-teal-500 rounded cursor-pointer">
         </label>
+
+        <div class="p-2.5 rounded-xl bg-slate-950/40 border border-slate-800/70 flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-medium text-slate-200">Max Search States Budget</div>
+            <div class="text-xs text-slate-400">Limit DFBnB exploration depth (0 = unlimited search)</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input type="number" id="setting-max-states" min="0" step="50000" value="250000"
+                   class="w-28 px-2.5 py-1 bg-slate-900 border border-slate-700 rounded-lg text-xs text-teal-300 font-mono text-right focus:outline-none focus:border-teal-500">
+          </div>
+        </div>
       </section>
 
     </div>
@@ -399,8 +411,10 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
     // Generate scenario string
     function buildScenarioString() {
       const strict = document.getElementById('setting-strict').checked;
+      const maxStatesInput = document.getElementById('setting-max-states');
+      const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 250000;
       let text = `[MAP]\n${rawMapText.trim()}\n\n`;
-      text += `[SETTINGS]\nallow_short_use: ${!strict}\n\n`;
+      text += `[SETTINGS]\nallow_short_use: ${!strict}\nmax_states: ${maxStates}\n\n`;
       text += `[OPPONENTS]\n`;
       for (const [r, t] of Object.entries(opponentTimings)) {
         if (t !== undefined && t !== '') {
@@ -512,13 +526,18 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
       const scenarioText = buildScenarioString();
       const strict = document.getElementById('setting-strict').checked;
+      const maxStatesInput = document.getElementById('setting-max-states');
+      const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 250000;
 
       // 1. Try pure client-side JavaScript engine (works on GitHub Pages, offline, zero server needed)
       if (typeof MetroXEngine !== 'undefined' && MetroXEngine.solveMetroX) {
         try {
           // Wrap in setTimeout to allow UI to render the 'Computing...' state
           setTimeout(() => {
-            const data = MetroXEngine.solveMetroX(scenarioText, { allow_short_use: !strict });
+            const data = MetroXEngine.solveMetroX(scenarioText, { 
+              allow_short_use: !strict,
+              max_states: maxStates
+            });
             renderSolution(data);
           }, 20);
           return;

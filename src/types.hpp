@@ -55,6 +55,7 @@ struct GameMap {
 
 struct ScenarioSettings {
     bool allow_short_use = true; // If false, forces using all available squares (no voluntary underfilling)
+    uint64_t max_states = 250000; // Search state budget (0 = unlimited search)
 };
 
 // Represents a step taken in the game

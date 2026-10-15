@@ -327,6 +327,32 @@ LineB | 2 | 4 | 2 | S4 S5 S6
     assertEqual(sol.playbook.length, 3);
   });
 
+  // Test 12: Customizable search state budget
+  test("test_custom_max_states_budget", () => {
+    const text = `
+[MAP]
+LineA | 2 | 6 | 3 | S1 S2 S3 S4
+LineB | 2 | 4 | 2 | S4 S5 S6
+
+[SETTINGS]
+max_states: 50
+
+[TURNS]
+3 2 3
+`;
+    const sc = engine.parseScenario(text);
+    assertEqual(sc.settings.max_states, 50);
+
+    const solver = new engine.MetroXSolver(sc);
+    assertEqual(solver.maxStatesBudget, 50);
+    const sol = solver.solve();
+    assertTrue(sol.states_evaluated <= 60);
+
+    // Test override via solveMetroX options
+    const solOption = engine.solveMetroX(text, { max_states: 20 });
+    assertTrue(solOption.states_evaluated <= 25);
+  });
+
   function runAll() {
     const outputLines = [
       "========================================",

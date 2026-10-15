@@ -119,6 +119,8 @@ inline Scenario parse_scenario_stream(std::istream& is) {
                     scenario.settings.allow_short_use = (val == "true" || val == "1" || val == "yes");
                 } else if (key == "disable_short_use" || key == "strict_fill" || key == "force_full_fill") {
                     scenario.settings.allow_short_use = !(val == "true" || val == "1" || val == "yes");
+                } else if (key == "max_states" || key == "max_states_budget" || key == "budget" || key == "states_budget") {
+                    scenario.settings.max_states = std::stoull(val);
                 }
             }
         } else if (current_section == "TURNS") {

@@ -47,6 +47,9 @@ void print_map_summary(const Scenario& sc) {
     std::cout << "  Short uses of cards (underfill): " 
               << (sc.settings.allow_short_use ? "ALLOWED (can stop early to save transfers)" 
                                               : "DISABLED (forced full fill unless blocked)") 
+              << "\n";
+    std::cout << "  Search state budget:             "
+              << (sc.settings.max_states == 0 ? "UNLIMITED" : std::to_string(sc.settings.max_states) + " states")
               << "\n\n";
 }
 
@@ -162,6 +165,8 @@ int main(int argc, char* argv[]) {
     std::string scenario_path = "scenarios/sample_game.txt";
     bool cli_override_settings = false;
     bool cli_allow_short_use = true;
+    bool cli_override_max_states = false;
+    uint64_t cli_max_states = 250000;
     bool output_json = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -174,6 +179,9 @@ int main(int argc, char* argv[]) {
         } else if (arg == "--allow-short-use" || arg == "--underfill") {
             cli_override_settings = true;
             cli_allow_short_use = true;
+        } else if ((arg == "--max-states" || arg == "--budget" || arg == "-b") && i + 1 < argc) {
+            cli_override_max_states = true;
+            cli_max_states = std::stoull(argv[++i]);
         } else if (arg.rfind("--", 0) != 0) {
             scenario_path = arg;
         }
@@ -188,6 +196,9 @@ int main(int argc, char* argv[]) {
 
         if (cli_override_settings) {
             scenario.settings.allow_short_use = cli_allow_short_use;
+        }
+        if (cli_override_max_states) {
+            scenario.settings.max_states = cli_max_states;
         }
 
         if (!output_json) {
