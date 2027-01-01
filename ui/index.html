@@ -10,6 +10,43 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     code, pre, .mono { font-family: 'JetBrains Mono', monospace; }
+    .replay-station-box {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .replay-station-box.hub-hover-match {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 2px #fbbf24, 0 0 12px rgba(251, 191, 36, 0.55);
+      z-index: 15;
+    }
+    @keyframes replayPop {
+      0% { transform: scale(0.75); }
+      65% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .replay-just-marked {
+      animation: replayPop 0.24s ease-out;
+    }
+    @keyframes svgPulse {
+      0% { opacity: 0.9; transform: scale(0.95); }
+      50% { opacity: 0.45; transform: scale(1.15); }
+      100% { opacity: 0.9; transform: scale(0.95); }
+    }
+    .svg-pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: svgPulse 1.5s ease-in-out infinite;
+    }
+    .svg-route-group {
+      transition: opacity 0.14s ease;
+    }
+    .svg-station-node {
+      cursor: pointer;
+      transition: opacity 0.14s ease;
+    }
+    .svg-route-header {
+      cursor: pointer;
+      transition: opacity 0.14s ease;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased flex flex-col">
@@ -178,33 +215,116 @@
 
       <!-- Solution Output Section -->
       <section id="results-panel" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm flex-1 flex flex-col">
-        <div class="flex items-center justify-between mb-4">
-          <div>
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div class="min-w-0">
             <h2 class="text-base font-semibold text-white">Optimal Strategy & Playbook</h2>
             <p id="solver-status" class="text-xs text-slate-400">Ready to compute maximum theoretical score</p>
           </div>
-          <div id="score-badge" class="hidden px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-slate-950 font-extrabold text-lg shadow-lg">
-            -- PTS
+          <div class="flex items-center gap-2 shrink-0">
+            <div id="results-view-toggle" class="hidden inline-flex items-center p-0.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold">
+              <button type="button" id="btn-tab-replay" class="px-2.5 py-1 rounded-lg bg-teal-500/20 text-teal-300 border border-teal-500/30 transition whitespace-nowrap">▶ Replay</button>
+              <button type="button" id="btn-tab-log" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 border border-transparent transition whitespace-nowrap">Full Log</button>
+            </div>
+            <div id="score-badge" class="hidden px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-slate-950 font-extrabold text-base shadow-lg whitespace-nowrap">
+              -- PTS
+            </div>
           </div>
         </div>
 
         <!-- Metrics cards (hidden until solve) -->
-        <div id="metrics-grid" class="hidden grid grid-cols-4 gap-3 mb-4">
-          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+        <div id="metrics-grid" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
             <div class="text-[10px] uppercase font-bold text-slate-400">Route Bonuses</div>
-            <div id="metric-routes" class="text-lg font-bold text-amber-400 mt-0.5">+0</div>
+            <div id="metric-routes" class="text-base font-bold text-amber-400 mt-0.5">+0</div>
           </div>
-          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
             <div class="text-[10px] uppercase font-bold text-slate-400">Transfers</div>
-            <div id="metric-transfers" class="text-lg font-bold text-purple-400 mt-0.5">+0</div>
+            <div id="metric-transfers" class="text-base font-bold text-purple-400 mt-0.5">+0</div>
           </div>
-          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
             <div class="text-[10px] uppercase font-bold text-slate-400">Empty Penalty</div>
-            <div id="metric-penalty" class="text-lg font-bold text-rose-400 mt-0.5">0</div>
+            <div id="metric-penalty" class="text-base font-bold text-rose-400 mt-0.5">0</div>
           </div>
-          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
             <div class="text-[10px] uppercase font-bold text-slate-400">Compute Time</div>
-            <div id="metric-time" class="text-lg font-bold text-teal-400 mt-0.5">0 ms</div>
+            <div id="metric-time" class="text-base font-bold text-teal-400 mt-0.5">0 ms</div>
+          </div>
+        </div>
+
+        <!-- Theater Mode Backdrop -->
+        <div id="replay-theater-backdrop" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-sm"></div>
+
+        <!-- Play-by-Play Replay Workspace (shown after solve when Replay tab is active) -->
+        <div id="replay-shell" class="hidden flex-1 flex flex-col gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <!-- Transport Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800/90">
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-replay-start" title="Start / Turn 0 (Home)" class="px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-bold transition disabled:opacity-35 disabled:cursor-not-allowed">|&lt;</button>
+              <button type="button" id="btn-replay-prev" title="Previous Turn (←)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold transition disabled:opacity-35 disabled:cursor-not-allowed">&lt;</button>
+              <button type="button" id="btn-replay-play" title="Play / Pause (Space)" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs font-extrabold transition flex items-center gap-1 min-w-[4.75rem] justify-center">▶ Play</button>
+              <button type="button" id="btn-replay-next" title="Next Turn (→)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold transition disabled:opacity-35 disabled:cursor-not-allowed">&gt;</button>
+              <button type="button" id="btn-replay-end" title="Final Turn (End)" class="px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-bold transition disabled:opacity-35 disabled:cursor-not-allowed">&gt;|</button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <div id="replay-layout-toggle" class="hidden inline-flex items-center p-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-semibold">
+                <button type="button" id="btn-layout-map" class="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/30 transition whitespace-nowrap">🗺 Board</button>
+                <button type="button" id="btn-layout-lines" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200 border border-transparent transition whitespace-nowrap">☰ Lines</button>
+              </div>
+              <span id="replay-turn-counter" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-teal-300 border border-slate-800 whitespace-nowrap">Turn 0 / 0</span>
+              <select id="replay-speed" title="Auto-play speed" class="px-2 py-1 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 text-xs font-mono focus:outline-none focus:border-teal-500 cursor-pointer">
+                <option value="1800">0.5×</option>
+                <option value="1050" selected>1×</option>
+                <option value="550">2×</option>
+                <option value="260">4×</option>
+              </select>
+              <button type="button" id="btn-replay-theater" title="Expand Theater Mode (Esc to exit)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 text-xs font-semibold transition whitespace-nowrap">⛶ Expand</button>
+            </div>
+          </div>
+
+          <!-- Interactive Turn Timeline Scrubber -->
+          <div id="replay-timeline" class="relative flex items-center gap-1 overflow-x-auto pb-1">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Current Turn Play-by-Play Narration Card -->
+          <div id="replay-narration" class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 text-xs space-y-1.5">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Live Turn-by-Turn Score Strip -->
+          <div id="replay-live-scores" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between">
+              <span class="text-slate-400">Routes</span>
+              <span id="replay-score-routes" class="font-mono font-bold text-amber-400">+0</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between">
+              <span class="text-slate-400">Transfers</span>
+              <span id="replay-score-transfers" class="font-mono font-bold text-purple-400">+0</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between">
+              <span class="text-slate-400">Marked</span>
+              <span id="replay-score-stations" class="font-mono font-bold text-slate-200">0/0</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between">
+              <span class="text-slate-400">Score Now</span>
+              <span id="replay-score-total" class="font-mono font-bold text-teal-300">0</span>
+            </div>
+          </div>
+
+          <!-- Original Board Map SVG View (Tokyo & Osaka) -->
+          <div id="replay-svg-container" class="hidden rounded-xl bg-[#0b1220] border border-slate-800/90 p-2 overflow-hidden flex items-center justify-center">
+            <!-- Populated dynamically with interactive SVG board -->
+          </div>
+
+          <!-- Interactive Route-by-Route Board (Lines View / Custom Maps) -->
+          <div id="replay-board" class="space-y-1.5 overflow-y-auto overflow-x-hidden max-h-[24rem] pr-1">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Legend & Live Station Inspector Bar -->
+          <div id="replay-inspector" class="pt-2 border-t border-slate-800/90 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 min-h-[1.75rem]">
+            <!-- Populated dynamically -->
           </div>
         </div>
 
@@ -286,6 +406,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
     function loadPreset(presetKey) {
       if (!MAP_PRESETS[presetKey]) return;
+      stopReplayAutoplay();
       currentPreset = presetKey;
       rawMapText = MAP_PRESETS[presetKey].raw;
       opponentTimings = Object.assign({}, MAP_PRESETS[presetKey].opponents);
@@ -785,6 +906,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
     // Clear turns
     document.getElementById('btn-clear-turns').addEventListener('click', () => {
+      stopReplayAutoplay();
       closeOppPicker();
       turnsList = [];
       opponentTimings = {};
@@ -866,6 +988,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         return;
       }
 
+      stopReplayAutoplay();
       closeOppPicker();
 
       // 1. Restore map (and sync preset selector)
@@ -982,14 +1105,1484 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       loadPreset(e.target.value);
     });
 
-    function renderSolution(data) {
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const OFFICIAL_ROUTE_COLORS = {
+      // Tokyo (OKAZU)
+      'Fukutoshin (F)': '#92400e',
+      'Yurakucho (Y)': '#ca8a04',
+      'Tozai (T)': '#0ea5e9',
+      'Marunouchi (M)': '#dc2626',
+      'Chiyoda (C)': '#16a34a',
+      'Hanzomon (Z)': '#9333ea',
+      'Ginza (G)': '#f97316',
+      'Hibiya (H)': '#94a3b8',
+      'Namboku (N)': '#14b8a6',
+      // Osaka (OKAZU)
+      'Midosuji (M)': '#dc2626',
+      'Yotsubashi (Y)': '#2563eb',
+      'Sennichimae (S)': '#db2777',
+      'Chuo (C)': '#16a34a',
+      'New tram (P)': '#0284c7',
+      'Nagahori Tsurumi-ryokuchi (N)': '#84cc16',
+      'Sakaisuji (K)': '#92400e',
+      'Imazatosuji (I)': '#ea580c',
+      'Tanimachi (T)': '#9333ea'
+    };
+
+    const FALLBACK_ROUTE_COLORS = [
+      '#dc2626', '#2563eb', '#16a34a', '#9333ea', '#f97316',
+      '#0ea5e9', '#db2777', '#ca8a04', '#14b8a6', '#84cc16'
+    ];
+
+    function getRouteColor(routeName, idx) {
+      if (OFFICIAL_ROUTE_COLORS[routeName]) return OFFICIAL_ROUTE_COLORS[routeName];
+      return FALLBACK_ROUTE_COLORS[idx % FALLBACK_ROUTE_COLORS.length];
+    }
+
+    function getPenaltyForEmpty(emptyCount) {
+      if (typeof MetroXEngine !== 'undefined' && MetroXEngine.getEmptyStationsPenalty) {
+        return MetroXEngine.getEmptyStationsPenalty(emptyCount);
+      }
+      if (emptyCount <= 4) return 0;
+      if (emptyCount === 5) return -1;
+      if (emptyCount === 6) return -2;
+      if (emptyCount === 7) return -3;
+      if (emptyCount <= 9) return -4;
+      if (emptyCount <= 11) return -5;
+      if (emptyCount <= 13) return -6;
+      if (emptyCount <= 15) return -7;
+      if (emptyCount <= 17) return -8;
+      if (emptyCount <= 19) return -9;
+      return -10;
+    }
+
+    function formatWindowCardLabel(cardStr) {
+      if (cardStr === 'TRANSFER' || cardStr === 'T') return '★';
+      if (cardStr === '6') return '6';
+      return cardStr;
+    }
+
+    function formatCardPillHtml(cardStr, compact) {
+      const sizeCls = compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs';
+      if (cardStr === '6') {
+        return `<span class="${sizeCls} rounded font-bold bg-fuchsia-600/25 text-fuchsia-300 border border-fuchsia-500/40 whitespace-nowrap">6 ↻</span>`;
+      }
+      if (cardStr.startsWith('S')) {
+        return `<span class="${sizeCls} rounded font-bold bg-amber-600/25 text-amber-300 border border-amber-500/40 whitespace-nowrap">${escapeHtml(cardStr)}</span>`;
+      }
+      if (cardStr === 'TRANSFER' || cardStr === 'T') {
+        return `<span class="${sizeCls} rounded font-bold bg-purple-600/25 text-purple-300 border border-purple-500/40 whitespace-nowrap">TRANS</span>`;
+      }
+      if (cardStr === 'FREE') {
+        return `<span class="${sizeCls} rounded font-bold bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 whitespace-nowrap">FREE</span>`;
+      }
+      return `<span class="${sizeCls} rounded font-bold bg-blue-600/25 text-blue-300 border border-blue-500/40 whitespace-nowrap">${escapeHtml(cardStr)}</span>`;
+    }
+
+    // --- Official Original Board Layouts (Exact OKAZU Tokyo & Osaka Coordinates) ---
+    const BOARD_LAYOUTS = {
+      tokyo: {
+        title: 'TOKYO',
+        watermark: { x: 705, y: 54 },
+        width: 945,
+        height: 528,
+        originX: 125,
+        originY: 36,
+        gridX: 52,
+        gridY: 50,
+        stations: {
+          S_FY1: [2, 0], S_FY2: [3, 0], S_FY3: [3, 1], S_FY4: [4, 1], S_FY5: [5, 1], S_FYM: [6, 1],
+          F7: [6, 2], F8: [6, 4], S_FM: [6, 5], S_FC: [6, 6], S_FZG: [5, 7],
+          Y7: [7, 2], S_YTN: [8, 3], S_YN: [8, 4], S_YMNZG: [8, 6], S_YCH: [10, 7], Y12: [12, 7], Y13: [14, 7], Y14: [15, 7],
+          T1: [4, 3], T2: [5, 3], T3: [7, 3], S_TZ: [9, 5], S_MCTZ: [11, 6], S_TG: [12, 6], S_TH: [13, 6],
+          T9: [14, 6], T10: [15, 6], T11: [15, 5], T12: [15, 4], T13: [15, 3], T14: [15, 2],
+          M1: [3, 4], M2: [3, 5], M3: [4, 5], M4: [5, 5], S_MN: [7, 5], S_MCGN: [8, 7], S_MCH: [9, 8], S_MGH: [11, 8],
+          S_MC: [11, 5], M13: [9, 2], S_MN2: [8, 1], M15: [7, 1],
+          C1: [4, 6], S_CZG: [6, 7], C4: [7, 7], C10: [11, 2], C11: [11, 1], C12: [11, 0], S_CH: [12, 0], C14: [14, 0],
+          S_ZG: [7, 6], Z6: [10, 5], S_ZG2: [12, 5], Z9: [14, 5], Z10: [14, 4], Z11: [14, 2],
+          G6: [9, 9], S_GH1: [12, 3], S_GH2: [12, 2], G12: [13, 2], G13: [13, 1],
+          H1: [4, 8], H2: [5, 8], H3: [6, 8], H7: [12, 8], H8: [13, 8], H10: [13, 4], H13: [12, 1],
+          N1: [5, 9], N2: [6, 9], N3: [7, 9], N10: [8, 0], N11: [7, 0], N12: [6, 0], N13: [5, 0]
+        },
+        headers: {
+          'Fukutoshin (F)': { label: 'Fukutoshin', bx: 28, by: 36,  labelPos: 'top', winX: [144, 167],      winY: 36,  connect: [177, 36] },
+          'Yurakucho (Y)':  { label: 'Yurakucho',  bx: 28, by: 86,  labelPos: 'top', winX: [144, 167],      winY: 86,  connect: [177, 86] },
+          'Tozai (T)':      { label: 'Tozai',      bx: 28, by: 186, labelPos: 'top', winX: [121, 144, 167], winY: 186, connect: [177, 186] },
+          'Marunouchi (M)': { label: 'Marunouchi', bx: 28, by: 236, labelPos: 'top', winX: [121, 144, 167], winY: 236, connect: [177, 236] },
+          'Chiyoda (C)':    { label: 'Chiyoda',    bx: 28, by: 294, labelPos: 'top', winX: [121, 144, 167], winY: 294, connect: [177, 294] },
+          'Hanzomon (Z)':   { label: 'Hanzomon',   bx: 28, by: 344, labelPos: 'top', winX: [144, 167],      winY: 344, connect: [177, 344] },
+          'Ginza (G)':      { label: 'Ginza',      bx: 28, by: 392, labelPos: 'top', winX: [144, 167],      winY: 392, connect: [177, 392] },
+          'Hibiya (H)':     { label: 'Hibiya',     bx: 28, by: 440, labelPos: 'top', winX: [121, 144, 167], winY: 440, connect: [177, 440] },
+          'Namboku (N)':    { label: 'Namboku',    bx: 28, by: 488, labelPos: 'top', winX: [121, 144, 167], winY: 488, connect: [177, 488] }
+        }
+      },
+      osaka: {
+        title: 'OSAKA',
+        watermark: { x: 108, y: 66 },
+        width: 985,
+        height: 576,
+        originX: 100,
+        originY: 40,
+        gridX: 56,
+        gridY: 50,
+        stations: {
+          M1: [6, 1], M2: [6, 2], M3: [6, 3], M4: [6, 4],
+          S_MYC: [6, 5], S_MYN: [6, 6], S_MYS: [6, 7], S_MY: [6, 8],
+          S_MK: [7, 9], S_MT: [9, 9], M11: [9, 10], M12: [10, 10], M13: [11, 10], M14: [12, 10],
+          Y1: [5, 3], Y2: [5, 4], Y7: [6, 9], Y8: [5, 9], S_YP: [5, 10],
+          S1: [4, 4], S_SC: [4, 5], S_SN: [4, 6], S4: [5, 7],
+          S_KS: [7, 7], S_TS: [9, 7], S8: [10, 7], S_IS: [11, 7], S10: [12, 7], S11: [13, 7],
+          S_CP: [1, 7], C2: [2, 6], C3: [3, 5], S_KC: [7, 5], S_TC: [9, 5], S_NC: [10, 5], S_IC: [11, 5], C10: [12, 5], C11: [13, 5],
+          P2: [1, 8], P3: [2, 9], P4: [3, 10], P5: [4, 10],
+          N1: [4, 7], N3: [5, 6], S_KN: [7, 6], N6: [8, 6], S_TN: [9, 6], N8: [10, 6], N10: [10, 4], S_IN: [11, 3], N12: [12, 3], N13: [13, 3],
+          S_KT1: [8, 2], K2: [8, 3], S_KT2: [8, 4], K4: [7, 4], K8: [7, 8], K10: [7, 10],
+          I1: [11, 0], I2: [12, 0], S_IT: [12, 1], I4: [12, 2], I5: [11, 2], I7: [11, 4],
+          T1: [13, 1], T3: [11, 1], T4: [10, 2], T6: [7, 3], T8: [9, 4], T12: [9, 8], T14: [10, 9], T15: [11, 9], T16: [12, 9], T17: [13, 9], T18: [13, 10]
+        },
+        headers: {
+          'Midosuji (M)':                  { label: 'Midosuji',    bx: 238, by: 90,  labelPos: 'top', winX: [320, 343, 366], winY: 90,  connect: [376, 90] },
+          'Yotsubashi (Y)':                { label: 'Yotsubashi',  bx: 274, by: 140, labelPos: 'top', winX: [357, 380],      winY: 140, connect: [380, 150] },
+          'Sennichimae (S)':               { label: 'Sennichimae', bx: 196, by: 190, labelPos: 'top', winX: [278, 301, 324], winY: 190, connect: [324, 200] },
+          'Chuo (C)':                      { label: 'Chuo',        bx: 100, by: 300, labelPos: 'top', winX: [133, 156],      winY: 340, connect: [156, 350] },
+          'New tram (P)':                  { label: 'New tram',    bx: 42,  by: 418, labelPos: 'top', winX: [68, 91],        winY: 458, connect: [101, 452] },
+          'Nagahori Tsurumi-ryokuchi (N)': { label: 'Nagahori',    bx: 242, by: 442, labelPos: 'top', winX: [324, 347, 370], winY: 442, connect: [324, 432] },
+          'Sakaisuji (K)':                 { label: 'Sakaisuji',   bx: 586, by: 90,  labelPos: 'top', winX: [525, 548],      winY: 90,  connect: [548, 100] },
+          'Imazatosuji (I)':               { label: 'Imazatosuji', bx: 552, by: 40,  labelPos: 'top', winX: [634, 657],      winY: 40,  connect: [667, 40] },
+          'Tanimachi (T)':                 { label: 'Tanimachi',   bx: 874, by: 90,  labelPos: 'top', winX: [828, 851, 874, 897], winY: 40, connect: [828, 50] }
+        }
+      }
+    };
+
+    function detectBoardLayout(routes) {
+      if (!routes || routes.length === 0) return null;
+      const stationSet = new Set();
+      routes.forEach(r => r.stations.forEach(s => stationSet.add(s)));
+
+      for (const [key, layout] of Object.entries(BOARD_LAYOUTS)) {
+        const layoutStations = Object.keys(layout.stations);
+        if (layoutStations.length !== stationSet.size) continue;
+        let allPresent = true;
+        for (const s of stationSet) {
+          if (!layout.stations[s]) {
+            allPresent = false;
+            break;
+          }
+        }
+        if (allPresent) return key;
+      }
+      return null;
+    }
+
+    // --- Play-by-Play Replay State ---
+    let replaySession = null;
+    let replayIndex = 0;
+    let replayTimer = null;
+    let replayTheaterOpen = false;
+    let activeResultsTab = 'replay';
+    let replayBoardMode = 'map'; // 'map' (SVG original board) | 'lines' (route list)
+    let hoveredRouteName = null;
+
+    function stopReplayAutoplay() {
+      if (replayTimer !== null) {
+        clearInterval(replayTimer);
+        replayTimer = null;
+      }
+      const playBtn = document.getElementById('btn-replay-play');
+      if (playBtn) {
+        playBtn.textContent = '▶ Play';
+      }
+    }
+
+    function setReplayTheater(open) {
+      replayTheaterOpen = open && !!replaySession;
+      const shell = document.getElementById('replay-shell');
+      const backdrop = document.getElementById('replay-theater-backdrop');
+      const board = document.getElementById('replay-board');
+      const svgWrap = document.getElementById('replay-svg-container');
+      const btn = document.getElementById('btn-replay-theater');
+      if (!shell || !backdrop || !board || !btn) return;
+
+      if (replayTheaterOpen) {
+        backdrop.classList.remove('hidden');
+        shell.classList.add('fixed', 'inset-4', 'md:inset-6', 'z-50', 'max-w-7xl', 'mx-auto', 'shadow-2xl', 'shadow-black/80', 'border-slate-700');
+        board.classList.remove('max-h-[24rem]');
+        board.classList.add('flex-1', 'min-h-0');
+        if (svgWrap) svgWrap.classList.add('flex-1', 'min-h-0');
+        const svgEl = document.getElementById('replay-board-svg');
+        if (svgEl) {
+          svgEl.classList.remove('max-h-[29rem]');
+          svgEl.classList.add('max-h-full');
+        }
+        btn.textContent = '✕ Close';
+      } else {
+        backdrop.classList.add('hidden');
+        shell.classList.remove('fixed', 'inset-4', 'md:inset-6', 'z-50', 'max-w-7xl', 'mx-auto', 'shadow-2xl', 'shadow-black/80', 'border-slate-700');
+        board.classList.add('max-h-[24rem]');
+        board.classList.remove('flex-1', 'min-h-0');
+        if (svgWrap) svgWrap.classList.remove('flex-1', 'min-h-0');
+        const svgEl = document.getElementById('replay-board-svg');
+        if (svgEl) {
+          svgEl.classList.add('max-h-[29rem]');
+          svgEl.classList.remove('max-h-full');
+        }
+        btn.textContent = '⛶ Expand';
+      }
+    }
+
+    function setReplayBoardMode(mode) {
+      const hasLayout = !!(replaySession && replaySession.boardLayoutKey);
+      replayBoardMode = (mode === 'map' && hasLayout) ? 'map' : 'lines';
+
+      const toggleEl = document.getElementById('replay-layout-toggle');
+      const btnMap = document.getElementById('btn-layout-map');
+      const btnLines = document.getElementById('btn-layout-lines');
+      const svgWrap = document.getElementById('replay-svg-container');
+      const linesBoard = document.getElementById('replay-board');
+
+      if (toggleEl) {
+        if (hasLayout) toggleEl.classList.remove('hidden');
+        else toggleEl.classList.add('hidden');
+      }
+
+      if (replayBoardMode === 'map') {
+        if (svgWrap) svgWrap.classList.remove('hidden');
+        if (linesBoard) linesBoard.classList.add('hidden');
+        if (btnMap) btnMap.className = 'px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/30 transition whitespace-nowrap';
+        if (btnLines) btnLines.className = 'px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200 border border-transparent transition whitespace-nowrap';
+      } else {
+        if (svgWrap) svgWrap.classList.add('hidden');
+        if (linesBoard) linesBoard.classList.remove('hidden');
+        if (btnLines) btnLines.className = 'px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/30 transition whitespace-nowrap';
+        if (btnMap) btnMap.className = 'px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200 border border-transparent transition whitespace-nowrap';
+      }
+
+      if (replaySession && activeResultsTab === 'replay') {
+        renderReplayFrame();
+      }
+    }
+
+    function setResultsTab(tab) {
+      activeResultsTab = tab;
+      const replayShell = document.getElementById('replay-shell');
+      const logContainer = document.getElementById('playbook-container');
+      const btnReplay = document.getElementById('btn-tab-replay');
+      const btnLog = document.getElementById('btn-tab-log');
+
+      if (!replaySession) {
+        replayShell.classList.add('hidden');
+        logContainer.classList.remove('hidden');
+        return;
+      }
+
+      if (tab === 'replay') {
+        replayShell.classList.remove('hidden');
+        logContainer.classList.add('hidden');
+        btnReplay.className = 'px-2.5 py-1 rounded-lg bg-teal-500/20 text-teal-300 border border-teal-500/30 transition whitespace-nowrap';
+        btnLog.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 border border-transparent transition whitespace-nowrap';
+        renderReplayFrame();
+      } else {
+        stopReplayAutoplay();
+        if (replayTheaterOpen) setReplayTheater(false);
+        replayShell.classList.add('hidden');
+        logContainer.classList.remove('hidden');
+        btnLog.className = 'px-2.5 py-1 rounded-lg bg-teal-500/20 text-teal-300 border border-teal-500/30 transition whitespace-nowrap';
+        btnReplay.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-200 border border-transparent transition whitespace-nowrap';
+      }
+    }
+
+    function buildReplaySession(scenarioText, solution) {
+      let parsed = null;
+      if (typeof MetroXEngine !== 'undefined' && MetroXEngine.parseScenario && scenarioText) {
+        parsed = MetroXEngine.parseScenario(scenarioText);
+      }
+
+      const routes = [];
+      const routeByName = new Map();
+      const stationRoutes = new Map();
+      const allStations = new Set();
+
+      if (parsed && parsed.map && parsed.map.routes.length > 0) {
+        parsed.map.routes.forEach((r, idx) => {
+          const stationNames = r.stations.map(sid => parsed.map.station_names[sid]);
+          const oppTurn = parsed.opponent_finish_turns[idx];
+          const routeObj = {
+            id: idx,
+            name: r.name,
+            shortCode: getShortRouteLabel(r.name),
+            color: getRouteColor(r.name, idx),
+            max_windows: r.max_windows,
+            gold_bonus: r.gold_bonus,
+            silver_bonus: r.silver_bonus,
+            stations: stationNames,
+            opponentTurn: (oppTurn !== undefined && oppTurn < 999999) ? oppTurn : null
+          };
+          routes.push(routeObj);
+          routeByName.set(r.name, routeObj);
+        });
+      } else {
+        parseMapRoutes(rawMapText).forEach((r, idx) => {
+          const oppTurn = opponentTimings[r.name];
+          const routeObj = {
+            id: idx,
+            name: r.name,
+            shortCode: getShortRouteLabel(r.name),
+            color: getRouteColor(r.name, idx),
+            max_windows: r.windows,
+            gold_bonus: r.gold,
+            silver_bonus: r.silver,
+            stations: r.stations.slice(),
+            opponentTurn: (oppTurn !== undefined && oppTurn >= 1) ? oppTurn : null
+          };
+          routes.push(routeObj);
+          routeByName.set(r.name, routeObj);
+        });
+      }
+
+      routes.forEach(r => {
+        r.stations.forEach(sname => {
+          allStations.add(sname);
+          if (!stationRoutes.has(sname)) stationRoutes.set(sname, []);
+          stationRoutes.get(sname).push({ name: r.name, shortCode: r.shortCode, color: r.color });
+        });
+      });
+
+      const totalStations = allStations.size;
+      const totalWindows = routes.reduce((acc, r) => acc + r.max_windows, 0);
+      const stationTransferPts = new Map();
+      stationRoutes.forEach((rList, sname) => {
+        stationTransferPts.set(sname, rList.length * 2);
+      });
+
+      // Build frame-by-frame snapshots (0 = blank board, 1..N = after each turn)
+      const frames = [];
+      const initWindowsByRoute = new Map();
+      routes.forEach(r => initWindowsByRoute.set(r.name, []));
+
+      const initialPenalty = getPenaltyForEmpty(totalStations);
+      frames.push({
+        turn: 0,
+        move: null,
+        markedStations: new Set(),
+        markedOnTurn: new Map(),
+        newlyMarked: new Set(),
+        transferStations: new Map(),
+        windowsByRoute: initWindowsByRoute,
+        completedRoutes: new Map(),
+        newlyCompleted: new Map(),
+        opponentEvents: [],
+        routeScore: 0,
+        transferScore: 0,
+        markedCount: 0,
+        emptyCount: totalStations,
+        penalty: initialPenalty,
+        totalScore: initialPenalty,
+        turnRouteDelta: 0,
+        turnTransferDelta: 0,
+        turnScoreDelta: 0,
+        windowsUsedTotal: 0,
+        shortFillNote: '',
+        crossLineHits: []
+      });
+
+      const playbook = Array.isArray(solution.playbook) ? solution.playbook : [];
+      for (let i = 0; i < playbook.length; i++) {
+        const prev = frames[i];
+        const move = playbook[i];
+        const turnNum = move.turn || (i + 1);
+
+        const markedStations = new Set(prev.markedStations);
+        const markedOnTurn = new Map(prev.markedOnTurn);
+        const newlyMarked = new Set();
+        const transferStations = new Map(prev.transferStations);
+        const windowsByRoute = new Map();
+        prev.windowsByRoute.forEach((arr, rName) => windowsByRoute.set(rName, arr.slice()));
+        const completedRoutes = new Map(prev.completedRoutes);
+        const newlyCompleted = new Map();
+
+        let windowsUsedTotal = prev.windowsUsedTotal;
+        if (move.route && windowsByRoute.has(move.route)) {
+          windowsByRoute.get(move.route).push({
+            turn: turnNum,
+            card: move.card,
+            label: formatWindowCardLabel(move.card),
+            isTransfer: !!move.is_transfer
+          });
+          windowsUsedTotal++;
+        }
+
+        const markedList = Array.isArray(move.marked_stations) ? move.marked_stations : [];
+        markedList.forEach(s => {
+          if (!markedStations.has(s)) {
+            markedOnTurn.set(s, turnNum);
+          }
+          markedStations.add(s);
+          newlyMarked.add(s);
+        });
+
+        let turnTransferDelta = 0;
+        if (move.is_transfer && move.transfer_station) {
+          transferStations.set(move.transfer_station, {
+            turn: turnNum,
+            points: move.transfer_points || 0,
+            route: move.route || ''
+          });
+          turnTransferDelta = move.transfer_points || 0;
+        }
+
+        let turnRouteDelta = 0;
+        if (Array.isArray(move.completed_routes)) {
+          move.completed_routes.forEach(cr => {
+            const info = { turn: turnNum, bonus: cr.bonus || 0, is_gold: !!cr.is_gold };
+            completedRoutes.set(cr.route, info);
+            newlyCompleted.set(cr.route, info);
+            turnRouteDelta += info.bonus;
+          });
+        }
+
+        // Detect opponent completions happening on this turn
+        const opponentEvents = routes
+          .filter(r => r.opponentTurn === turnNum)
+          .map(r => ({ route: r.name, shortCode: r.shortCode }));
+
+        // Detect short-fill / blocked / burned-window reasoning
+        let shortFillNote = '';
+        const activeRoute = move.route ? routeByName.get(move.route) : null;
+        if (activeRoute && move.card !== 'FREE') {
+          const isSkip = move.card.startsWith('S');
+          const isTransfer = (move.card === 'TRANSFER' || move.card === 'T');
+          if (isTransfer) {
+            if (!move.is_transfer) {
+              shortFillNote = 'Burned window — no empty stations left on this line';
+            }
+          } else {
+            const cardVal = parseInt(isSkip ? move.card.slice(1) : move.card, 10) || 0;
+            if (markedList.length === 0) {
+              shortFillNote = 'Burned window — line was already completely marked';
+            } else if (cardVal > 0 && markedList.length < cardVal) {
+              if (!isSkip) {
+                const lastStation = markedList[markedList.length - 1];
+                const lastIdx = activeRoute.stations.indexOf(lastStation);
+                if (lastIdx === activeRoute.stations.length - 1) {
+                  shortFillNote = 'Reached end of line';
+                } else if (lastIdx >= 0 && prev.markedStations.has(activeRoute.stations[lastIdx + 1])) {
+                  shortFillNote = `Blocked by already-marked stop (${activeRoute.stations[lastIdx + 1]})`;
+                } else if (lastIdx >= 0) {
+                  shortFillNote = `Short-fill — stopped early before hub ${activeRoute.stations[lastIdx + 1]}`;
+                }
+              } else {
+                const remainingEmptyOnRoute = activeRoute.stations.filter(s => !markedStations.has(s));
+                if (remainingEmptyOnRoute.length === 0) {
+                  shortFillNote = 'Filled all remaining stations on this line';
+                } else {
+                  shortFillNote = `Short-fill — stopped early before hub ${remainingEmptyOnRoute[0]}`;
+                }
+              }
+            }
+          }
+        }
+
+        // Cross-line hub ripples for newly marked stations
+        const crossLineHits = [];
+        markedList.forEach(s => {
+          const allOnS = stationRoutes.get(s) || [];
+          const others = move.route ? allOnS.filter(r => r.name !== move.route) : allOnS;
+          if (others.length > 0) {
+            crossLineHits.push({ station: s, routes: others });
+          }
+        });
+
+        const routeScore = prev.routeScore + turnRouteDelta;
+        const transferScore = prev.transferScore + turnTransferDelta;
+        const markedCount = markedStations.size;
+        const emptyCount = Math.max(0, totalStations - markedCount);
+        const penalty = getPenaltyForEmpty(emptyCount);
+        const totalScore = routeScore + transferScore + penalty;
+
+        frames.push({
+          turn: turnNum,
+          move,
+          markedStations,
+          markedOnTurn,
+          newlyMarked,
+          transferStations,
+          windowsByRoute,
+          completedRoutes,
+          newlyCompleted,
+          opponentEvents,
+          routeScore,
+          transferScore,
+          markedCount,
+          emptyCount,
+          penalty,
+          totalScore,
+          turnRouteDelta,
+          turnTransferDelta,
+          turnScoreDelta: totalScore - prev.totalScore,
+          windowsUsedTotal,
+          shortFillNote,
+          crossLineHits
+        });
+      }
+
+      return {
+        routes,
+        routeByName,
+        stationRoutes,
+        stationTransferPts,
+        totalStations,
+        totalWindows,
+        boardLayoutKey: detectBoardLayout(routes),
+        solution,
+        frames
+      };
+    }
+
+    function renderDefaultInspectorLegend() {
+      const el = document.getElementById('replay-inspector');
+      if (!el) return;
+      const isMap = (replayBoardMode === 'map' && replaySession && replaySession.boardLayoutKey);
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 inline-block"></span>Marked this turn</span>
+          ${isMap ? '' : '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-400 inline-block"></span>Cross-line hub hit</span>'}
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-purple-500 inline-block"></span>★ Transfer</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-700 border border-slate-500 inline-block"></span>Marked</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-950 border border-amber-300/80 inline-block"></span>Shared hub (colored dots = lines)</span>
+        </div>
+        <span class="text-slate-500 italic hidden sm:inline">Hover any stop or line badge to highlight intersections</span>
+      `;
+    }
+
+    function renderStationInspector(stationName) {
+      const el = document.getElementById('replay-inspector');
+      if (!el || !replaySession) return;
+      const frame = replaySession.frames[replayIndex];
+      const routesOnS = replaySession.stationRoutes.get(stationName) || [];
+      const transferPts = replaySession.stationTransferPts.get(stationName) || 2;
+      const deg = routesOnS.length;
+
+      let statusHtml = '<span class="text-slate-400">Empty</span>';
+      if (frame.transferStations.has(stationName)) {
+        const tf = frame.transferStations.get(stationName);
+        statusHtml = `<span class="text-purple-300 font-semibold">★ Transfer on Turn #${tf.turn} (+${tf.points} pts)</span>`;
+      } else if (frame.markedStations.has(stationName)) {
+        const mTurn = frame.markedOnTurn.get(stationName);
+        statusHtml = `<span class="text-emerald-300 font-semibold">Marked on Turn #${mTurn}</span>`;
+      }
+
+      const routeChips = routesOnS.map(r =>
+        `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200 font-mono text-[10px]"><span class="w-1.5 h-1.5 rounded-full" style="background:${r.color}"></span>${escapeHtml(r.shortCode)}</span>`
+      ).join('');
+
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2 text-slate-200">
+          <span class="font-mono font-bold text-amber-300">${escapeHtml(stationName)}</span>
+          <span class="text-slate-500">•</span>
+          <span>${deg >= 2 ? `${deg}-line hub (★ +${transferPts} pts)` : `Single-line stop (★ +${transferPts} pts)`}</span>
+          <div class="flex items-center gap-1">${routeChips}</div>
+        </div>
+        <div>${statusHtml}</div>
+      `;
+    }
+
+    function renderReplayTimeline() {
+      const container = document.getElementById('replay-timeline');
+      if (!container || !replaySession) return;
+      container.innerHTML = '';
+
+      replaySession.frames.forEach((fr, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.frameIdx = String(idx);
+        const isCurrent = (idx === replayIndex);
+        const isPast = (idx < replayIndex);
+
+        let baseCls = 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-600 hover:text-slate-200';
+        if (idx > 0 && fr.move) {
+          const c = fr.move.card;
+          if (c === '6') baseCls = 'bg-fuchsia-950/40 text-fuchsia-300 border-fuchsia-500/30 hover:border-fuchsia-400/70';
+          else if (c.startsWith('S')) baseCls = 'bg-amber-950/40 text-amber-300 border-amber-500/30 hover:border-amber-400/70';
+          else if (c === 'TRANSFER' || c === 'T') baseCls = 'bg-purple-950/40 text-purple-300 border-purple-500/30 hover:border-purple-400/70';
+          else if (c === 'FREE') baseCls = 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30 hover:border-emerald-400/70';
+          else baseCls = 'bg-blue-950/40 text-blue-300 border-blue-500/30 hover:border-blue-400/70';
+        }
+
+        const activeCls = isCurrent
+          ? 'ring-2 ring-teal-400 border-teal-400 text-white scale-105 shadow-md shadow-teal-500/20'
+          : (isPast ? 'opacity-85' : 'opacity-55');
+
+        let dotsHtml = '';
+        if (idx > 0) {
+          const hasGold = Array.from(fr.newlyCompleted.values()).some(v => v.is_gold);
+          const hasSilver = Array.from(fr.newlyCompleted.values()).some(v => !v.is_gold);
+          const hasTransfer = fr.move && fr.move.is_transfer;
+          if (hasGold) dotsHtml += '<span class="w-1.5 h-1.5 rounded-full bg-amber-400" title="Gold route completion"></span>';
+          if (hasSilver) dotsHtml += '<span class="w-1.5 h-1.5 rounded-full bg-slate-300" title="Silver route completion"></span>';
+          if (hasTransfer) dotsHtml += '<span class="w-1.5 h-1.5 rounded-full bg-purple-400" title="Transfer bonus"></span>';
+        }
+
+        const cardShort = idx === 0
+          ? 'Start'
+          : (fr.move.card === 'TRANSFER' ? 'T' : (fr.move.card === 'FREE' ? 'F' : (fr.move.card === '6' ? '6↻' : fr.move.card)));
+
+        btn.className = `shrink-0 px-2 py-1 rounded-lg border text-[10px] font-mono font-bold transition flex flex-col items-center leading-tight min-w-[2.25rem] ${baseCls} ${activeCls}`;
+        btn.title = idx === 0 ? 'Turn 0: Starting blank board' : `Turn #${fr.turn}: ${fr.move.card}${fr.move.route ? ' on ' + fr.move.route : ''}`;
+        btn.innerHTML = `
+          <span class="text-[9px] opacity-70">${idx === 0 ? '0' : '#' + idx}</span>
+          <span class="flex items-center gap-0.5">${escapeHtml(cardShort)}${dotsHtml ? `<span class="inline-flex gap-0.5 ml-0.5">${dotsHtml}</span>` : ''}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          stopReplayAutoplay();
+          replayIndex = idx;
+          renderReplayFrame();
+        });
+
+        container.appendChild(btn);
+      });
+
+      const activeBtn = container.querySelector(`button[data-frame-idx="${replayIndex}"]`);
+      if (activeBtn && container.scrollTo) {
+        const targetLeft = Math.max(0, activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.clientWidth / 2);
+        container.scrollTo({ left: targetLeft, behavior: 'smooth' });
+      }
+    }
+
+    function renderReplayFrame() {
+      if (!replaySession) return;
+      hoveredStationName = null;
+      const totalTurns = replaySession.frames.length - 1;
+      replayIndex = Math.max(0, Math.min(replayIndex, totalTurns));
+      const frame = replaySession.frames[replayIndex];
+
+      // 1. Counter & Transport button states
+      document.getElementById('replay-turn-counter').textContent = `Turn ${replayIndex} / ${totalTurns}`;
+      document.getElementById('btn-replay-start').disabled = (replayIndex === 0);
+      document.getElementById('btn-replay-prev').disabled = (replayIndex === 0);
+      document.getElementById('btn-replay-next').disabled = (replayIndex >= totalTurns);
+      document.getElementById('btn-replay-end').disabled = (replayIndex >= totalTurns);
+
+      // 2. Timeline scrubber
+      renderReplayTimeline();
+
+      // 3. Narration card
+      const narrationEl = document.getElementById('replay-narration');
+      if (replayIndex === 0) {
+        narrationEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono font-bold text-[11px]">START</span>
+              <span class="text-slate-200 font-medium">Blank board — <strong>${replaySession.totalStations}</strong> stations, <strong>${replaySession.totalWindows}</strong> train car windows across ${replaySession.routes.length} lines.</span>
+            </div>
+            <span class="text-[11px] text-teal-400 font-medium">Press Play or → to begin</span>
+          </div>
+        `;
+      } else {
+        const m = frame.move;
+        const activeRoute = m.route ? replaySession.routeByName.get(m.route) : null;
+        const routePill = activeRoute
+          ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-700 font-bold text-white"><span class="w-2 h-2 rounded-full" style="background:${activeRoute.color}"></span>${escapeHtml(activeRoute.name)}</span>`
+          : '';
+
+        let headlineHtml = '';
+        if (m.card === 'FREE') {
+          headlineHtml = `Marked free station <strong class="text-emerald-300 font-mono">${escapeHtml((m.marked_stations || []).join(', '))}</strong> <span class="text-slate-400">(no train car window used)</span>`;
+        } else if (m.is_transfer) {
+          headlineHtml = `Played on ${routePill} <span class="text-purple-300 font-bold ml-1">★ TRANSFER at <span class="font-mono">${escapeHtml(m.transfer_station)}</span> (+${m.transfer_points} pts)</span>`;
+        } else if (!m.marked_stations || m.marked_stations.length === 0) {
+          headlineHtml = `Played on ${routePill} <span class="text-slate-400 italic ml-1">(0 stations marked — window burned)</span>`;
+        } else {
+          const count = m.marked_stations.length;
+          headlineHtml = `Played on ${routePill} — marked <strong>${count}</strong> ${count === 1 ? 'stop' : 'stops'}: <span class="font-mono text-emerald-300">${escapeHtml(m.marked_stations.join(' → '))}</span>`;
+        }
+
+        const badges = [];
+        if (m.card === '6') {
+          badges.push('<span class="px-2 py-0.5 rounded-md bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 text-[11px] font-semibold">↻ Deck reshuffles at end of turn</span>');
+        }
+        if (frame.shortFillNote) {
+          const isShortFill = frame.shortFillNote.startsWith('Short-fill');
+          const cls = isShortFill
+            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            : 'bg-slate-800/80 text-slate-300 border-slate-700';
+          badges.push(`<span class="px-2 py-0.5 rounded-md border text-[11px] font-medium ${cls}">${isShortFill ? '⚡ ' : ''}${escapeHtml(frame.shortFillNote)}</span>`);
+        }
+
+        let crossLineHtml = '';
+        if (frame.crossLineHits.length > 0) {
+          const parts = frame.crossLineHits.map(hit => {
+            const rTags = hit.routes.map(r => `<span class="inline-flex items-center gap-0.5 font-mono text-cyan-200"><span class="w-1.5 h-1.5 rounded-full inline-block" style="background:${r.color}"></span>${escapeHtml(r.shortCode)}</span>`).join(', ');
+            return `<span class="font-mono text-slate-200">${escapeHtml(hit.station)}</span> (${rTags})`;
+          }).join(' · ');
+          crossLineHtml = `<div class="text-[11px] text-cyan-300/90 flex flex-wrap items-center gap-1"><span class="font-semibold">🔗 Intersections also marked:</span> ${parts}</div>`;
+        }
+
+        let completionHtml = '';
+        if (frame.newlyCompleted.size > 0) {
+          frame.newlyCompleted.forEach((info, rName) => {
+            const cls = info.is_gold
+              ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+              : 'bg-slate-800 text-slate-200 border-slate-600';
+            completionHtml += `
+              <div class="px-2.5 py-1 rounded-lg border ${cls} text-[11px] font-semibold flex items-center justify-between gap-2">
+                <span>🏆 Completed <strong>${escapeHtml(rName)}</strong>!</span>
+                <span class="whitespace-nowrap">${info.is_gold ? 'GOLD DIAMOND' : 'SILVER SQUARE'} (+${info.bonus} pts)</span>
+              </div>
+            `;
+          });
+        }
+
+        let oppHtml = '';
+        if (frame.opponentEvents.length > 0) {
+          const oppNames = frame.opponentEvents.map(e => escapeHtml(e.route)).join(', ');
+          oppHtml = `<div class="px-2.5 py-1 rounded-lg border bg-amber-950/35 border-amber-500/30 text-amber-300 text-[11px]">🏁 Opponent completed <strong>${oppNames}</strong> on Turn #${frame.turn} (Gold still ties this turn; Silver from Turn #${frame.turn + 1}+)</div>`;
+        }
+
+        const scoreDeltaBadge = frame.turnScoreDelta !== 0
+          ? `<span class="px-1.5 py-0.5 rounded font-mono text-[11px] font-bold shrink-0 ${frame.turnScoreDelta > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">${frame.turnScoreDelta > 0 ? '+' : ''}${frame.turnScoreDelta} pts</span>`
+          : '';
+
+        narrationEl.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0 leading-relaxed">
+              <span class="font-mono font-bold text-slate-400">Turn #${frame.turn}</span>
+              ${formatCardPillHtml(m.card, false)}
+              <span class="text-slate-200">${headlineHtml}</span>
+            </div>
+            ${scoreDeltaBadge}
+          </div>
+          ${badges.length > 0 ? `<div class="flex flex-wrap gap-1.5">${badges.join('')}</div>` : ''}
+          ${crossLineHtml}
+          ${completionHtml}
+          ${oppHtml}
+        `;
+      }
+
+      // 4. Live score strip
+      const elR = document.getElementById('replay-score-routes');
+      const elT = document.getElementById('replay-score-transfers');
+      const elS = document.getElementById('replay-score-stations');
+      const elTot = document.getElementById('replay-score-total');
+
+      elR.innerHTML = `+${frame.routeScore}` + (frame.turnRouteDelta > 0 ? ` <span class="text-[10px] text-emerald-300">(+${frame.turnRouteDelta})</span>` : '');
+      elT.innerHTML = `+${frame.transferScore}` + (frame.turnTransferDelta > 0 ? ` <span class="text-[10px] text-purple-300">(+${frame.turnTransferDelta})</span>` : '');
+      elS.innerHTML = `${frame.markedCount}/${replaySession.totalStations} <span class="text-[10px] text-rose-400">(${frame.penalty})</span>`;
+      elTot.innerHTML = `${frame.totalScore} <span class="text-[10px] text-slate-500">/ ${replaySession.solution.total_score}</span>`;
+
+      // 5. Render Original Board SVG or Route-by-Route Board
+      if (replayBoardMode === 'map' && replaySession.boardLayoutKey) {
+        renderReplayBoardSvg(frame);
+      } else {
+        renderReplayLineTracks(frame);
+      }
+
+      // 6. Reset inspector to legend
+      renderDefaultInspectorLegend();
+    }
+
+    function renderReplayBoardSvg(frame) {
+      const wrap = document.getElementById('replay-svg-container');
+      if (!wrap || !replaySession || !replaySession.boardLayoutKey) return;
+
+      const layout = BOARD_LAYOUTS[replaySession.boardLayoutKey];
+      const pt = (sName) => {
+        const g = layout.stations[sName];
+        return [layout.originX + g[0] * layout.gridX, layout.originY + g[1] * layout.gridY];
+      };
+
+      const activeRouteName = (frame.move && frame.move.route) ? frame.move.route : null;
+
+      // Group routes sharing each canonical undirected edge so parallel tracks render side-by-side!
+      const edgeRoutes = new Map();
+      const edgeKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+      replaySession.routes.forEach(r => {
+        for (let i = 0; i < r.stations.length - 1; i++) {
+          const k = edgeKey(r.stations[i], r.stations[i + 1]);
+          if (!edgeRoutes.has(k)) edgeRoutes.set(k, []);
+          if (!edgeRoutes.get(k).includes(r.name)) {
+            edgeRoutes.get(k).push(r.name);
+          }
+        }
+      });
+
+      // Layer 1: Subway tracks (inactive routes first, active route on top)
+      const orderedRoutes = replaySession.routes.slice().sort((a, b) => {
+        if (a.name === activeRouteName) return 1;
+        if (b.name === activeRouteName) return -1;
+        return 0;
+      });
+
+      const tracksSvgParts = [];
+      orderedRoutes.forEach(r => {
+        const isActive = (r.name === activeRouteName);
+        const isCompletedNow = frame.newlyCompleted.has(r.name);
+        const baseOpacity = (!activeRouteName || isActive || isCompletedNow) ? 0.96 : 0.62;
+        const segParts = [];
+
+        // Lead-in rail from route's Train Car Windows to its first station
+        const hdr = layout.headers[r.name];
+        if (hdr && r.stations.length > 0) {
+          const [sx, sy] = pt(r.stations[0]);
+          const [cx, cy] = hdr.connect;
+          if (isActive || isCompletedNow) {
+            segParts.push(`<line x1="${cx}" y1="${cy}" x2="${sx}" y2="${sy}" stroke="${r.color}" stroke-width="10" stroke-linecap="round" opacity="0.28"/>`);
+          }
+          segParts.push(`<line x1="${cx}" y1="${cy}" x2="${sx}" y2="${sy}" stroke="#020617" stroke-width="${isActive ? 8 : 6.5}" stroke-linecap="round"/>`);
+          segParts.push(`<line x1="${cx}" y1="${cy}" x2="${sx}" y2="${sy}" stroke="${r.color}" stroke-width="${isActive ? 5.2 : 4}" stroke-linecap="round"/>`);
+        }
+
+        // Station-to-station segments with automatic parallel offset on shared corridors
+        for (let i = 0; i < r.stations.length - 1; i++) {
+          const sA = r.stations[i];
+          const sB = r.stations[i + 1];
+          const k = edgeKey(sA, sB);
+          const shared = edgeRoutes.get(k) || [r.name];
+          const idx = shared.indexOf(r.name);
+          const count = shared.length;
+
+          const [x1, y1] = pt(sA);
+          const [x2, y2] = pt(sB);
+
+          // Consistent perpendicular normal based on canonical station order so opposite-direction routes stay separated
+          const [cx1, cy1] = sA < sB ? [x1, y1] : [x2, y2];
+          const [cx2, cy2] = sA < sB ? [x2, y2] : [x1, y1];
+          const dx = cx2 - cx1;
+          const dy = cy2 - cy1;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = -dy / len;
+          const ny = dx / len;
+          const spacing = count >= 3 ? 5.0 : 5.6;
+          const offset = (idx - (count - 1) / 2) * spacing;
+
+          const ox1 = (x1 + nx * offset).toFixed(1);
+          const oy1 = (y1 + ny * offset).toFixed(1);
+          const ox2 = (x2 + nx * offset).toFixed(1);
+          const oy2 = (y2 + ny * offset).toFixed(1);
+
+          if (isActive || isCompletedNow) {
+            segParts.push(`<line x1="${ox1}" y1="${oy1}" x2="${ox2}" y2="${oy2}" stroke="${r.color}" stroke-width="10.5" stroke-linecap="round" opacity="0.28"/>`);
+          }
+          segParts.push(`<line x1="${ox1}" y1="${oy1}" x2="${ox2}" y2="${oy2}" stroke="#020617" stroke-width="${isActive ? 7.6 : 6.2}" stroke-linecap="round"/>`);
+          segParts.push(`<line x1="${ox1}" y1="${oy1}" x2="${ox2}" y2="${oy2}" stroke="${r.color}" stroke-width="${isActive ? 5.0 : 3.9}" stroke-linecap="round"/>`);
+        }
+
+        tracksSvgParts.push(`<g class="svg-route-group" data-route="${escapeHtml(r.name)}" data-base-opacity="${baseOpacity}" opacity="${baseOpacity}">${segParts.join('')}</g>`);
+      });
+
+      // Layer 2: Route Headers (Badge, Name, Gold Diamond, Silver Square, Train Car Windows)
+      const headersSvgParts = [];
+      replaySession.routes.forEach(r => {
+        const hdr = layout.headers[r.name];
+        if (!hdr) return;
+
+        const isActive = (r.name === activeRouteName);
+        const completedInfo = frame.completedRoutes.get(r.name);
+        const completedNow = frame.newlyCompleted.has(r.name);
+        const goldExpired = (!completedInfo && r.opponentTurn !== null && frame.turn >= r.opponentTurn);
+        const routeWindows = frame.windowsByRoute.get(r.name) || [];
+
+        const parts = [];
+
+        // Subtle label above badge
+        parts.push(`<text x="${hdr.bx - 10}" y="${hdr.by - 17}" fill="${isActive ? '#e2e8f0' : '#94a3b8'}" font-size="9.5" font-weight="600" font-family="Inter, sans-serif">${escapeHtml(hdr.label)}</text>`);
+
+        // Line code circle badge
+        if (isActive || completedNow) {
+          parts.push(`<circle cx="${hdr.bx}" cy="${hdr.by}" r="13.5" fill="none" stroke="${completedNow ? '#fbbf24' : '#2dd4bf'}" stroke-width="2" opacity="0.85"/>`);
+        }
+        parts.push(`<circle cx="${hdr.bx}" cy="${hdr.by}" r="10.5" fill="${r.color}" stroke="#020617" stroke-width="1.5"/>`);
+        parts.push(`<text x="${hdr.bx}" y="${hdr.by + 3.5}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800" font-family="Inter, sans-serif">${escapeHtml(r.shortCode)}</text>`);
+
+        // Gold Diamond
+        const gx = hdr.bx + 24;
+        const gy = hdr.by;
+        const wonGold = !!(completedInfo && completedInfo.is_gold);
+        const goldFill = wonGold ? '#f59e0b' : (goldExpired ? '#1e293b' : '#451a03');
+        const goldStroke = wonGold ? '#fef08a' : (goldExpired ? '#475569' : '#f59e0b');
+        const goldText = wonGold ? '#0f172a' : (goldExpired ? '#64748b' : '#fbbf24');
+        parts.push(`<polygon points="${gx},${gy - 10} ${gx + 10},${gy} ${gx},${gy + 10} ${gx - 10},${gy}" fill="${goldFill}" stroke="${goldStroke}" stroke-width="${wonGold ? 2 : 1.3}"/>`);
+        parts.push(`<text x="${gx}" y="${gy + 3.5}" text-anchor="middle" fill="${goldText}" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${r.gold_bonus}</text>`);
+        if (goldExpired) {
+          parts.push(`<line x1="${gx - 8}" y1="${gy + 8}" x2="${gx + 8}" y2="${gy - 8}" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round"/>`);
+        }
+
+        // Silver Square
+        const sx = hdr.bx + 45;
+        const sy = hdr.by;
+        const wonSilv = !!(completedInfo && !completedInfo.is_gold);
+        const silvFill = wonSilv ? '#cbd5e1' : '#1e293b';
+        const silvStroke = wonSilv ? '#ffffff' : (goldExpired ? '#94a3b8' : '#475569');
+        const silvText = wonSilv ? '#0f172a' : (goldExpired ? '#e2e8f0' : '#94a3b8');
+        parts.push(`<rect x="${sx - 8}" y="${sy - 8}" width="16" height="16" rx="2.5" fill="${silvFill}" stroke="${silvStroke}" stroke-width="${wonSilv ? 2 : 1.2}"/>`);
+        parts.push(`<text x="${sx}" y="${sy + 3.5}" text-anchor="middle" fill="${silvText}" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${r.silver_bonus}</text>`);
+
+        // Train Car Windows
+        hdr.winX.forEach((wx, wIdx) => {
+          const wy = hdr.winY;
+          const entry = routeWindows[wIdx];
+          const filledNow = !!(entry && entry.turn === frame.turn);
+          let wFill = '#0f172a';
+          let wStroke = '#475569';
+          let wText = '#cbd5e1';
+          if (filledNow) {
+            wFill = entry.isTransfer ? '#a855f7' : '#2dd4bf';
+            wStroke = entry.isTransfer ? '#f3e8ff' : '#ccfbf1';
+            wText = entry.isTransfer ? '#ffffff' : '#020617';
+          } else if (entry) {
+            wFill = '#1e293b';
+            wStroke = '#64748b';
+            wText = '#e2e8f0';
+          }
+
+          if (filledNow) {
+            parts.push(`<rect x="${wx - 12.5}" y="${wy - 12}" width="25" height="24" rx="5" fill="none" stroke="${wFill}" stroke-width="2" opacity="0.65" class="svg-pulse-ring"/>`);
+          }
+          parts.push(`<rect x="${wx - 10}" y="${wy - 9.5}" width="20" height="19" rx="3.5" fill="${wFill}" stroke="${wStroke}" stroke-width="${filledNow ? 1.8 : 1.2}"/>`);
+          if (entry) {
+            parts.push(`<text x="${wx}" y="${wy + 3.5}" text-anchor="middle" fill="${wText}" font-size="9.5" font-weight="800" font-family="JetBrains Mono, monospace">${escapeHtml(entry.label)}</text>`);
+          }
+        });
+
+        headersSvgParts.push(`<g class="svg-route-header" data-route="${escapeHtml(r.name)}"><title>${escapeHtml(r.name)} (${r.max_windows}w • Gold +${r.gold_bonus} / Silv +${r.silver_bonus}) — Hover to highlight line</title>${parts.join('')}</g>`);
+      });
+
+      // Layer 3: Station Squares (Hubs show colored pips for EVERY line sharing the stop!)
+      const stationsSvgParts = [];
+      Object.keys(layout.stations).forEach(sName => {
+        const [x, y] = pt(sName);
+        const routesOnS = replaySession.stationRoutes.get(sName) || [];
+        const deg = routesOnS.length;
+        const isHub = deg >= 2;
+        const isMarked = frame.markedStations.has(sName);
+        const isNew = frame.newlyMarked.has(sName);
+        const transferInfo = frame.transferStations.get(sName);
+        const isTransferHere = !!transferInfo;
+        const isTransferNow = (isTransferHere && transferInfo.turn === frame.turn);
+
+        const size = isHub ? 27 : 23;
+        const half = size / 2;
+        const radius = isHub ? 6 : 4.5;
+
+        let fill = '#0f172a';
+        let stroke = isHub ? '#cbd5e1' : (routesOnS[0] ? routesOnS[0].color : '#64748b');
+        let strokeW = isHub ? 2.1 : 1.5;
+        let glyph = '';
+        let glyphFill = '#94a3b8';
+        let glyphSize = 13;
+
+        if (isTransferNow) {
+          fill = '#a855f7';
+          stroke = '#f3e8ff';
+          strokeW = 2.4;
+          glyph = '★';
+          glyphFill = '#ffffff';
+          glyphSize = 15;
+        } else if (isNew) {
+          fill = '#34d399';
+          stroke = '#ecfdf5';
+          strokeW = 2.4;
+          glyph = '×';
+          glyphFill = '#020617';
+          glyphSize = 17;
+        } else if (isTransferHere) {
+          fill = '#581c87';
+          stroke = '#c084fc';
+          strokeW = 2;
+          glyph = '★';
+          glyphFill = '#f3e8ff';
+          glyphSize = 14;
+        } else if (isMarked) {
+          fill = '#1e293b';
+          stroke = isHub ? '#94a3b8' : '#475569';
+          strokeW = isHub ? 1.8 : 1.3;
+          glyph = '×';
+          glyphFill = '#5eead4';
+          glyphSize = 15;
+        } else if (isHub) {
+          fill = '#0f172a';
+          stroke = '#94a3b8';
+          strokeW = 1.9;
+          glyph = String(deg);
+          glyphFill = '#64748b';
+          glyphSize = 10;
+        }
+
+        const nodeParts = [];
+
+        // Animated glow halo for stations marked THIS turn
+        if (isNew || isTransferNow) {
+          const haloColor = isTransferNow ? '#c084fc' : '#34d399';
+          nodeParts.push(`<rect x="${x - half - 4}" y="${y - half - 4}" width="${size + 8}" height="${size + 8}" rx="${radius + 3}" fill="none" stroke="${haloColor}" stroke-width="2.4" class="svg-pulse-ring"/>`);
+        }
+
+        // Main station box
+        nodeParts.push(`<rect class="svg-station-rect" data-base-stroke="${stroke}" x="${x - half}" y="${y - half}" width="${size}" height="${size}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}"/>`);
+
+        // Shared terminus diagonal dashed detail on Osaka's S_YP (Suminoekoen)
+        if (replaySession.boardLayoutKey === 'osaka' && sName === 'S_YP' && !isMarked) {
+          nodeParts.push(`<line x1="${x - half + 3}" y1="${y - half + 3}" x2="${x + half - 3}" y2="${y + half - 3}" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>`);
+        }
+
+        // Center mark: crisp vector X for marked stations, ★ for transfers, or hub degree when empty
+        if (glyph === '×') {
+          const rX = isHub ? 6.2 : 5.2;
+          const swX = isNew ? 2.8 : 2.3;
+          nodeParts.push(`<line x1="${x - rX}" y1="${y - rX}" x2="${x + rX}" y2="${y + rX}" stroke="${glyphFill}" stroke-width="${swX}" stroke-linecap="round" pointer-events="none"/>`);
+          nodeParts.push(`<line x1="${x + rX}" y1="${y - rX}" x2="${x - rX}" y2="${y + rX}" stroke="${glyphFill}" stroke-width="${swX}" stroke-linecap="round" pointer-events="none"/>`);
+        } else if (glyph) {
+          const yOff = glyph === '★' ? 5 : 3.5;
+          nodeParts.push(`<text x="${x}" y="${y + yOff}" text-anchor="middle" fill="${glyphFill}" font-size="${glyphSize}" font-weight="800" font-family="JetBrains Mono, monospace" pointer-events="none">${glyph}</text>`);
+        }
+
+        // Colored hub pips along bottom rim showing EVERY line sharing this station!
+        if (isHub) {
+          const pipSpacing = deg >= 5 ? 5.4 : 6.4;
+          const pipR = deg >= 5 ? 2.2 : 2.5;
+          const startPx = x - ((deg - 1) * pipSpacing) / 2;
+          const pipY = y + half + 0.5;
+          routesOnS.forEach((rt, pIdx) => {
+            const px = (startPx + pIdx * pipSpacing).toFixed(1);
+            nodeParts.push(`<circle cx="${px}" cy="${pipY}" r="${pipR}" fill="${rt.color}" stroke="#020617" stroke-width="0.9" pointer-events="none"/>`);
+          });
+        }
+
+        const routeCodes = routesOnS.map(r => r.shortCode).join(', ');
+        stationsSvgParts.push(`<g class="svg-station-node" data-station="${escapeHtml(sName)}"><title>${escapeHtml(sName)} (${routeCodes} • ★ +${deg * 2} pts)</title>${nodeParts.join('')}</g>`);
+      });
+
+      const svgHtml = `
+        <svg id="replay-board-svg" viewBox="0 0 ${layout.width} ${layout.height}" class="w-full h-auto max-h-[29rem] select-none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="metro-grid-dots" width="26" height="26" patternUnits="userSpaceOnUse">
+              <circle cx="13" cy="13" r="0.8" fill="#1e293b" opacity="0.65"/>
+            </pattern>
+          </defs>
+          <rect width="${layout.width}" height="${layout.height}" rx="12" fill="#0b1220"/>
+          <rect width="${layout.width}" height="${layout.height}" rx="12" fill="url(#metro-grid-dots)"/>
+          <text x="${layout.watermark.x}" y="${layout.watermark.y}" fill="#1e293b" font-size="44" font-weight="900" letter-spacing="8" font-family="Inter, sans-serif" pointer-events="none">${layout.title}</text>
+          ${tracksSvgParts.join('\n')}
+          ${headersSvgParts.join('\n')}
+          ${stationsSvgParts.join('\n')}
+        </svg>
+      `;
+
+      wrap.innerHTML = svgHtml;
+      if (replayTheaterOpen) {
+        const svgEl = document.getElementById('replay-board-svg');
+        if (svgEl) {
+          svgEl.classList.remove('max-h-[29rem]');
+          svgEl.classList.add('max-h-full');
+        }
+      }
+    }
+
+    function applySvgHighlight(highlightRouteNames, highlightStationName) {
+      const svgEl = document.getElementById('replay-board-svg');
+      if (!svgEl || !replaySession) return;
+
+      const hasFocus = (highlightRouteNames && highlightRouteNames.size > 0);
+
+      svgEl.querySelectorAll('.svg-route-group').forEach(g => {
+        const rName = g.dataset.route;
+        if (!hasFocus) {
+          g.setAttribute('opacity', g.dataset.baseOpacity || '0.85');
+        } else {
+          g.setAttribute('opacity', highlightRouteNames.has(rName) ? '1' : '0.16');
+        }
+      });
+
+      svgEl.querySelectorAll('.svg-route-header').forEach(g => {
+        const rName = g.dataset.route;
+        if (!hasFocus) {
+          g.setAttribute('opacity', '1');
+        } else {
+          g.setAttribute('opacity', highlightRouteNames.has(rName) ? '1' : '0.3');
+        }
+      });
+
+      svgEl.querySelectorAll('.svg-station-node').forEach(g => {
+        const sName = g.dataset.station;
+        const rect = g.querySelector('.svg-station-rect');
+        if (rect && rect.dataset.baseStroke) {
+          rect.setAttribute('stroke', rect.dataset.baseStroke);
+        }
+        if (highlightStationName && sName === highlightStationName) {
+          g.setAttribute('opacity', '1');
+          if (rect) rect.setAttribute('stroke', '#fbbf24');
+        } else if (hasFocus) {
+          const routesOnS = replaySession.stationRoutes.get(sName) || [];
+          const belongs = routesOnS.some(rt => highlightRouteNames.has(rt.name));
+          g.setAttribute('opacity', belongs ? '1' : '0.28');
+        } else {
+          g.setAttribute('opacity', '1');
+        }
+      });
+    }
+
+    function renderRouteInspector(routeName) {
+      const el = document.getElementById('replay-inspector');
+      if (!el || !replaySession) return;
+      const r = replaySession.routeByName.get(routeName);
+      if (!r) return;
+      const frame = replaySession.frames[replayIndex];
+      const markedCount = r.stations.filter(s => frame.markedStations.has(s)).length;
+      const usedWin = (frame.windowsByRoute.get(r.name) || []).length;
+      const comp = frame.completedRoutes.get(r.name);
+      const compHtml = comp
+        ? `<span class="${comp.is_gold ? 'text-amber-300' : 'text-slate-200'} font-semibold">${comp.is_gold ? '🏆 Gold' : '🥈 Silver'} +${comp.bonus} pts (Turn #${comp.turn})</span>`
+        : `<span class="text-slate-400">Gold +${r.gold_bonus} / Silv +${r.silver_bonus}${r.opponentTurn ? ` • Opp T#${r.opponentTurn}` : ''}</span>`;
+
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2 text-slate-200">
+          <span class="inline-flex items-center gap-1.5 font-bold"><span class="w-2.5 h-2.5 rounded-full" style="background:${r.color}"></span>${escapeHtml(r.name)}</span>
+          <span class="text-slate-500">•</span>
+          <span class="font-mono">${markedCount}/${r.stations.length} stops marked</span>
+          <span class="text-slate-500">•</span>
+          <span class="font-mono">${usedWin}/${r.max_windows} windows used</span>
+        </div>
+        <div>${compHtml}</div>
+      `;
+    }
+
+    function renderReplayLineTracks(frame) {
+      const boardEl = document.getElementById('replay-board');
+      boardEl.innerHTML = '';
+
+      const activeRouteName = (frame.move && frame.move.route) ? frame.move.route : null;
+
+      replaySession.routes.forEach(r => {
+        const isActiveRoute = (activeRouteName === r.name);
+        const completedInfo = frame.completedRoutes.get(r.name);
+        const completedNow = frame.newlyCompleted.has(r.name);
+        const routeWindows = frame.windowsByRoute.get(r.name) || [];
+        const markedOnRoute = r.stations.filter(s => frame.markedStations.has(s)).length;
+        const goldExpired = (!completedInfo && r.opponentTurn !== null && frame.turn >= r.opponentTurn);
+
+        let cardBorder = 'border-slate-800 bg-slate-900/75';
+        if (completedNow) {
+          cardBorder = 'border-amber-400/80 bg-amber-950/20 ring-1 ring-amber-400/35';
+        } else if (isActiveRoute) {
+          cardBorder = 'border-teal-400/75 bg-slate-900 ring-1 ring-teal-500/30';
+        } else if (completedInfo) {
+          cardBorder = 'border-slate-700/90 bg-slate-900/55';
+        }
+
+        // Train car windows boxes
+        let windowsHtml = '';
+        for (let w = 0; w < r.max_windows; w++) {
+          const entry = routeWindows[w];
+          const filledThisTurn = (entry && entry.turn === frame.turn);
+          if (entry) {
+            const winStyle = filledThisTurn
+              ? (entry.isTransfer
+                  ? 'bg-purple-500 text-white border-purple-300 ring-2 ring-purple-300/60 replay-just-marked'
+                  : 'bg-teal-400 text-slate-950 border-teal-200 ring-2 ring-teal-300/60 replay-just-marked')
+              : 'bg-slate-800 text-slate-200 border-slate-600';
+            windowsHtml += `<span class="inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1 rounded border text-[10px] font-mono font-bold ${winStyle}" title="Window ${w + 1}: ${escapeHtml(entry.card)} (Turn #${entry.turn})">${escapeHtml(entry.label)}</span>`;
+          } else {
+            windowsHtml += `<span class="inline-flex items-center justify-center w-[1.35rem] h-5 rounded border border-slate-700/80 bg-slate-950 text-[10px] text-slate-600" title="Empty Train Car Window ${w + 1}/${r.max_windows}"></span>`;
+          }
+        }
+
+        // Right-side completion / bonus indicator
+        let statusPillHtml = '';
+        if (completedInfo) {
+          const cls = completedInfo.is_gold
+            ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+            : 'bg-slate-700/80 text-slate-200 border-slate-500/50';
+          statusPillHtml = `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${cls}">${completedInfo.is_gold ? '🏆 Gold' : '🥈 Silv'} +${completedInfo.bonus}</span>`;
+        } else {
+          const goldCls = goldExpired
+            ? 'line-through opacity-40 text-slate-500'
+            : 'text-amber-400/90';
+          const silvCls = goldExpired
+            ? 'text-slate-200 font-bold'
+            : 'text-slate-400';
+          const oppNote = (r.opponentTurn !== null)
+            ? ` title="Opponent completes on Turn #${r.opponentTurn}"`
+            : '';
+          statusPillHtml = `<span class="text-[10px] font-mono whitespace-nowrap flex items-center gap-1.5"${oppNote}>
+            <span class="text-slate-400">${markedOnRoute}/${r.stations.length}</span>
+            <span class="${goldCls}">G+${r.gold_bonus}</span>
+            <span class="${silvCls}">S+${r.silver_bonus}</span>
+          </span>`;
+        }
+
+        // Station boxes along the route
+        const stationsHtml = r.stations.map((sName, sIdx) => {
+          const routesOnS = replaySession.stationRoutes.get(sName) || [];
+          const isHub = routesOnS.length >= 2;
+          const isMarked = frame.markedStations.has(sName);
+          const isNew = frame.newlyMarked.has(sName);
+          const transferInfo = frame.transferStations.get(sName);
+          const isTransferHere = !!transferInfo;
+          const isTransferNow = (isTransferHere && transferInfo.turn === frame.turn);
+
+          let boxCls = '';
+          let glyph = '';
+
+          if (isTransferNow) {
+            boxCls = 'bg-purple-500 text-white border-purple-200 ring-2 ring-purple-300/80 shadow-md shadow-purple-500/40 replay-just-marked';
+            glyph = '★';
+          } else if (isNew && (isActiveRoute || (frame.move && frame.move.card === 'FREE'))) {
+            boxCls = 'bg-emerald-400 text-slate-950 border-emerald-100 ring-2 ring-emerald-300/80 shadow-md shadow-emerald-500/40 replay-just-marked';
+            glyph = '×';
+          } else if (isNew) {
+            // Marked this turn via an intersecting line!
+            boxCls = 'bg-cyan-400 text-slate-950 border-cyan-100 ring-2 ring-cyan-300/80 shadow-md shadow-cyan-500/35 replay-just-marked';
+            glyph = '×';
+          } else if (isTransferHere) {
+            boxCls = 'bg-purple-600/45 text-purple-200 border-purple-400/70';
+            glyph = '★';
+          } else if (isMarked) {
+            boxCls = 'bg-slate-700/85 text-teal-200 border-slate-500/80';
+            glyph = '×';
+          } else if (isHub) {
+            boxCls = 'bg-slate-950 text-slate-500 border-slate-500/90 hover:border-amber-400';
+            glyph = String(routesOnS.length);
+          } else {
+            boxCls = 'bg-slate-950/90 text-slate-700 border-slate-800 hover:border-slate-500';
+            glyph = '';
+          }
+
+          const hubDot = (isHub && (isMarked || isTransferHere))
+            ? '<span class="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-amber-300 border border-slate-950"></span>'
+            : '';
+
+          return `<button type="button" data-station="${escapeHtml(sName)}" class="replay-station-box relative flex items-center justify-center w-[22px] h-[22px] sm:w-6 sm:h-6 rounded-[5px] border text-[11px] font-mono font-extrabold leading-none select-none cursor-pointer ${boxCls}" title="${escapeHtml(sName)}">${glyph}${hubDot}</button>`;
+        }).join('');
+
+        const hasShortCode = (r.shortCode !== r.name);
+        const displayName = hasShortCode ? r.name.replace(/\s*\([^)]+\)\s*$/, '') : r.name;
+        const badgeHtml = hasShortCode
+          ? `<span class="inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1 rounded-md text-[10px] font-extrabold text-white shrink-0 shadow-sm" style="background:${r.color}">${escapeHtml(r.shortCode)}</span>`
+          : `<span class="w-2.5 h-2.5 rounded-full shrink-0 shadow-sm" style="background:${r.color}"></span>`;
+
+        const row = document.createElement('div');
+        row.className = `px-2.5 py-2 rounded-xl border transition ${cardBorder}`;
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-2 min-w-0">
+              ${badgeHtml}
+              <span class="text-xs font-semibold text-white truncate" title="${escapeHtml(r.name)}">${escapeHtml(displayName)}</span>
+              <div class="flex items-center gap-1 shrink-0">${windowsHtml}</div>
+            </div>
+            <div class="shrink-0">${statusPillHtml}</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1 pl-1 border-l-2" style="border-color:${r.color}">
+            ${stationsHtml}
+          </div>
+        `;
+        boardEl.appendChild(row);
+      });
+    }
+
+    function stepReplay(delta) {
+      if (!replaySession) return;
+      stopReplayAutoplay();
+      const totalTurns = replaySession.frames.length - 1;
+      replayIndex = Math.max(0, Math.min(totalTurns, replayIndex + delta));
+      renderReplayFrame();
+    }
+
+    function toggleReplayAutoplay() {
+      if (!replaySession) return;
+      if (replayTimer !== null) {
+        stopReplayAutoplay();
+        return;
+      }
+      const totalTurns = replaySession.frames.length - 1;
+      if (totalTurns <= 0) return;
+
+      // If already at the final turn, rewind to Start (0) before playing!
+      if (replayIndex >= totalTurns) {
+        replayIndex = 0;
+        renderReplayFrame();
+      }
+
+      const speedMs = parseInt(document.getElementById('replay-speed').value, 10) || 1050;
+      document.getElementById('btn-replay-play').textContent = '⏸ Pause';
+
+      replayTimer = setInterval(() => {
+        if (!replaySession || replayIndex >= totalTurns) {
+          stopReplayAutoplay();
+          return;
+        }
+        replayIndex++;
+        renderReplayFrame();
+        if (replayIndex >= totalTurns) {
+          stopReplayAutoplay();
+        }
+      }, speedMs);
+    }
+
+    // Wire Replay controls
+    document.getElementById('btn-tab-replay').addEventListener('click', () => setResultsTab('replay'));
+    document.getElementById('btn-tab-log').addEventListener('click', () => setResultsTab('log'));
+    document.getElementById('btn-layout-map').addEventListener('click', () => setReplayBoardMode('map'));
+    document.getElementById('btn-layout-lines').addEventListener('click', () => setReplayBoardMode('lines'));
+    document.getElementById('btn-replay-start').addEventListener('click', () => {
+      if (!replaySession) return;
+      stopReplayAutoplay();
+      replayIndex = 0;
+      renderReplayFrame();
+    });
+    document.getElementById('btn-replay-prev').addEventListener('click', () => stepReplay(-1));
+    document.getElementById('btn-replay-next').addEventListener('click', () => stepReplay(1));
+    document.getElementById('btn-replay-end').addEventListener('click', () => {
+      if (!replaySession) return;
+      stopReplayAutoplay();
+      replayIndex = replaySession.frames.length - 1;
+      renderReplayFrame();
+    });
+    document.getElementById('btn-replay-play').addEventListener('click', toggleReplayAutoplay);
+    document.getElementById('replay-speed').addEventListener('change', () => {
+      if (replayTimer !== null) {
+        stopReplayAutoplay();
+        toggleReplayAutoplay();
+      }
+    });
+    document.getElementById('btn-replay-theater').addEventListener('click', () => setReplayTheater(!replayTheaterOpen));
+    document.getElementById('replay-theater-backdrop').addEventListener('click', () => setReplayTheater(false));
+
+    // Station hover cross-line highlighting & inspector
+    let hoveredStationName = null;
+    function setHoveredStation(stationName) {
+      if (hoveredStationName === stationName) return;
+      const boardEl = document.getElementById('replay-board');
+      if (!boardEl) return;
+
+      boardEl.querySelectorAll('.hub-hover-match').forEach(el => el.classList.remove('hub-hover-match'));
+      hoveredStationName = stationName;
+
+      if (!stationName) {
+        renderDefaultInspectorLegend();
+        return;
+      }
+
+      boardEl.querySelectorAll('.replay-station-box').forEach(el => {
+        if (el.dataset.station === stationName) {
+          el.classList.add('hub-hover-match');
+        }
+      });
+      renderStationInspector(stationName);
+    }
+
+    document.getElementById('replay-board').addEventListener('mouseover', (e) => {
+      const box = e.target.closest('.replay-station-box');
+      if (box && box.dataset.station) {
+        setHoveredStation(box.dataset.station);
+      }
+    });
+    document.getElementById('replay-board').addEventListener('mouseout', (e) => {
+      const box = e.target.closest('.replay-station-box');
+      if (box) {
+        const nextBox = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.replay-station-box') : null;
+        if (!nextBox || nextBox.dataset.station !== box.dataset.station) {
+          setHoveredStation(null);
+        }
+      }
+    });
+
+    // Interactive SVG Board hover (station -> highlights all shared lines; route header -> highlights full line)
+    document.getElementById('replay-svg-container').addEventListener('mouseover', (e) => {
+      if (!replaySession) return;
+      const stationNode = e.target.closest('.svg-station-node');
+      if (stationNode && stationNode.dataset.station) {
+        const sName = stationNode.dataset.station;
+        if (hoveredStationName !== sName) {
+          hoveredStationName = sName;
+          hoveredRouteName = null;
+          const routesOnS = replaySession.stationRoutes.get(sName) || [];
+          const routeSet = new Set(routesOnS.map(r => r.name));
+          applySvgHighlight(routeSet, sName);
+          renderStationInspector(sName);
+        }
+        return;
+      }
+
+      const routeHeader = e.target.closest('.svg-route-header');
+      if (routeHeader && routeHeader.dataset.route) {
+        const rName = routeHeader.dataset.route;
+        if (hoveredRouteName !== rName) {
+          hoveredRouteName = rName;
+          hoveredStationName = null;
+          applySvgHighlight(new Set([rName]), null);
+          renderRouteInspector(rName);
+        }
+      }
+    });
+
+    document.getElementById('replay-svg-container').addEventListener('mouseout', (e) => {
+      const stationNode = e.target.closest('.svg-station-node');
+      const routeHeader = e.target.closest('.svg-route-header');
+      if (!stationNode && !routeHeader) return;
+
+      const nextTarget = e.relatedTarget && e.relatedTarget.closest
+        ? (e.relatedTarget.closest('.svg-station-node') || e.relatedTarget.closest('.svg-route-header'))
+        : null;
+      if (nextTarget === stationNode || nextTarget === routeHeader) return;
+
+      if (!nextTarget) {
+        hoveredStationName = null;
+        hoveredRouteName = null;
+        applySvgHighlight(null, null);
+        renderDefaultInspectorLegend();
+      }
+    });
+
+    // Keyboard shortcuts for Replay when active
+    document.addEventListener('keydown', (e) => {
+      if (!replaySession || activeResultsTab !== 'replay') return;
+      const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (!document.getElementById('opp-picker-popover').classList.contains('hidden')) return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepReplay(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepReplay(-1);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        toggleReplayAutoplay();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        stopReplayAutoplay();
+        replayIndex = 0;
+        renderReplayFrame();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        stopReplayAutoplay();
+        replayIndex = replaySession.frames.length - 1;
+        renderReplayFrame();
+      } else if (e.key === 'Escape' && replayTheaterOpen) {
+        e.preventDefault();
+        setReplayTheater(false);
+      }
+    });
+
+    function renderSolution(data, scenarioText) {
       const statusEl = document.getElementById('solver-status');
       const playbookEl = document.getElementById('playbook-container');
+
+      stopReplayAutoplay();
+      if (replayTheaterOpen) setReplayTheater(false);
 
       // Show badges & metrics
       document.getElementById('score-badge').classList.remove('hidden');
       document.getElementById('score-badge').textContent = `${data.total_score} PTS`;
       document.getElementById('metrics-grid').classList.remove('hidden');
+      document.getElementById('results-view-toggle').classList.remove('hidden');
 
       document.getElementById('metric-routes').textContent = `+${data.route_score}`;
       document.getElementById('metric-transfers').textContent = `+${data.transfer_score}`;
@@ -999,28 +2592,31 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       statusEl.textContent = `Completed in ${Math.round(data.search_time_ms)} ms (${data.states_evaluated.toLocaleString()} states evaluated)`;
       statusEl.className = "text-xs text-emerald-400 font-medium";
 
-      // Render playbook
+      // Build Replay session and start on Turn 1 (or Turn 0 if playbook empty)
+      replaySession = buildReplaySession(scenarioText, data);
+      replayIndex = replaySession.frames.length > 1 ? 1 : 0;
+      setReplayBoardMode(replaySession.boardLayoutKey ? 'map' : 'lines');
+
+      // Render Full Playbook Log (clicking any row jumps to that turn in Replay!)
       playbookEl.innerHTML = '';
-      data.playbook.forEach(item => {
+      data.playbook.forEach((item, idx) => {
         const row = document.createElement('div');
-        row.className = 'p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs flex flex-col gap-1';
-        
-        let cardBadge = `<span class="px-2 py-0.5 rounded font-bold bg-blue-600/20 text-blue-300 border border-blue-500/30">${item.card}</span>`;
-        if (item.card.startsWith('S')) cardBadge = `<span class="px-2 py-0.5 rounded font-bold bg-amber-600/20 text-amber-300 border border-amber-500/30">${item.card}</span>`;
-        if (item.card === 'TRANSFER' || item.card === 'T') cardBadge = `<span class="px-2 py-0.5 rounded font-bold bg-purple-600/20 text-purple-300 border border-purple-500/30">TRANS</span>`;
-        if (item.card === 'FREE') cardBadge = `<span class="px-2 py-0.5 rounded font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/30">FREE</span>`;
+        row.className = 'p-3 rounded-xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-teal-500/40 text-xs flex flex-col gap-1 cursor-pointer transition group';
+        row.title = `Click to jump to Turn #${item.turn} in Play-by-Play Replay`;
+
+        const cardBadge = formatCardPillHtml(item.card, false);
 
         let actionHtml = '';
         if (item.card === 'FREE') {
-          actionHtml = `<span class="text-slate-300">Marked Station: <strong class="text-white">${item.marked_stations.join(', ')}</strong></span>`;
+          actionHtml = `<span class="text-slate-300">Marked Station: <strong class="text-white">${escapeHtml(item.marked_stations.join(', '))}</strong></span>`;
         } else {
-          actionHtml = `<span class="text-slate-400">Route: <strong class="text-white">${item.route}</strong></span>`;
+          actionHtml = `<span class="text-slate-400">Route: <strong class="text-white">${escapeHtml(item.route)}</strong></span>`;
           if (item.is_transfer) {
-            actionHtml += ` <span class="text-purple-400 font-bold ml-2">★ TRANSFER on ${item.transfer_station} (+${item.transfer_points} pts)</span>`;
+            actionHtml += ` <span class="text-purple-400 font-bold ml-2">★ TRANSFER on ${escapeHtml(item.transfer_station)} (+${item.transfer_points} pts)</span>`;
           } else if (item.marked_stations.length === 0) {
             actionHtml += ` <span class="text-slate-500 ml-2 italic">(Burned window)</span>`;
           } else {
-            actionHtml += ` <span class="text-slate-300 ml-2">Marked: [${item.marked_stations.join(', ')}]</span>`;
+            actionHtml += ` <span class="text-slate-300 ml-2">Marked: [${escapeHtml(item.marked_stations.join(', '))}]</span>`;
           }
         }
 
@@ -1032,7 +2628,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
               : 'bg-slate-700 text-slate-200 border-slate-600';
             bonusHtml += `
               <div class="mt-1 px-2.5 py-1 rounded-lg border ${badgeStyle} text-xs font-semibold flex items-center justify-between">
-                <span>🏆 Completed <strong>${cr.route}</strong>!</span>
+                <span>🏆 Completed <strong>${escapeHtml(cr.route)}</strong>!</span>
                 <span>${cr.is_gold ? 'GOLD DIAMOND' : 'SILVER SQUARE'} (+${cr.bonus} pts)</span>
               </div>
             `;
@@ -1040,17 +2636,25 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         }
 
         row.innerHTML = `
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
               <span class="mono text-slate-500 font-bold">Turn ${item.turn}</span>
               ${cardBadge}
               ${actionHtml}
             </div>
+            <span class="text-[10px] font-semibold text-teal-400 opacity-0 group-hover:opacity-100 transition whitespace-nowrap shrink-0">Replay ↗</span>
           </div>
           ${bonusHtml}
         `;
+        row.addEventListener('click', () => {
+          replayIndex = idx + 1;
+          setResultsTab('replay');
+        });
         playbookEl.appendChild(row);
       });
+
+      // Default to Replay view on solve
+      setResultsTab('replay');
     }
 
     // Solve via client-side engine (with backend fallback)
@@ -1075,6 +2679,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         }
       }
 
+      stopReplayAutoplay();
       statusEl.textContent = "Computing optimal placements...";
       statusEl.className = "text-xs text-amber-400 font-semibold animate-pulse";
 
@@ -1090,7 +2695,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
               max_states: maxStates,
               validate_deck: validateDeck
             });
-            renderSolution(data);
+            renderSolution(data, scenarioText);
           } catch (err) {
             statusEl.textContent = err.message || "Error running solver.";
             statusEl.className = "text-xs text-rose-400 font-semibold";
@@ -1112,7 +2717,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         }
 
         const data = await response.json();
-        renderSolution(data);
+        renderSolution(data, scenarioText);
       } catch (err) {
         statusEl.textContent = "Error running solver.";
         statusEl.className = "text-xs text-rose-400 font-semibold";
