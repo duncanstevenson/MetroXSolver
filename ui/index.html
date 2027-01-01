@@ -37,6 +37,7 @@
       animation: svgPulse 1.5s ease-in-out infinite;
     }
     .svg-route-group {
+      cursor: pointer;
       transition: opacity 0.14s ease;
     }
     .svg-station-node {
@@ -1759,6 +1760,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
     function renderReplayFrame() {
       if (!replaySession) return;
       hoveredStationName = null;
+      hoveredRouteName = null;
       const totalTurns = replaySession.frames.length - 1;
       replayIndex = Math.max(0, Math.min(replayIndex, totalTurns));
       const frame = replaySession.frames[replayIndex];
@@ -2492,8 +2494,18 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       }
     });
 
-    // Interactive SVG Board hover (station -> highlights all shared lines; route header -> highlights full line)
-    document.getElementById('replay-svg-container').addEventListener('mouseover', (e) => {
+    // Interactive SVG Board hover (station -> highlights all shared lines; route header/track -> highlights full line)
+    function clearSvgHover() {
+      if (hoveredStationName !== null || hoveredRouteName !== null) {
+        hoveredStationName = null;
+        hoveredRouteName = null;
+        applySvgHighlight(null, null);
+        renderDefaultInspectorLegend();
+      }
+    }
+
+    const svgContainerEl = document.getElementById('replay-svg-container');
+    svgContainerEl.addEventListener('mouseover', (e) => {
       if (!replaySession) return;
       const stationNode = e.target.closest('.svg-station-node');
       if (stationNode && stationNode.dataset.station) {
@@ -2509,35 +2521,22 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         return;
       }
 
-      const routeHeader = e.target.closest('.svg-route-header');
-      if (routeHeader && routeHeader.dataset.route) {
-        const rName = routeHeader.dataset.route;
+      const routeEl = e.target.closest('.svg-route-header') || e.target.closest('.svg-route-group');
+      if (routeEl && routeEl.dataset.route) {
+        const rName = routeEl.dataset.route;
         if (hoveredRouteName !== rName) {
           hoveredRouteName = rName;
           hoveredStationName = null;
           applySvgHighlight(new Set([rName]), null);
           renderRouteInspector(rName);
         }
+        return;
       }
+
+      clearSvgHover();
     });
 
-    document.getElementById('replay-svg-container').addEventListener('mouseout', (e) => {
-      const stationNode = e.target.closest('.svg-station-node');
-      const routeHeader = e.target.closest('.svg-route-header');
-      if (!stationNode && !routeHeader) return;
-
-      const nextTarget = e.relatedTarget && e.relatedTarget.closest
-        ? (e.relatedTarget.closest('.svg-station-node') || e.relatedTarget.closest('.svg-route-header'))
-        : null;
-      if (nextTarget === stationNode || nextTarget === routeHeader) return;
-
-      if (!nextTarget) {
-        hoveredStationName = null;
-        hoveredRouteName = null;
-        applySvgHighlight(null, null);
-        renderDefaultInspectorLegend();
-      }
-    });
+    svgContainerEl.addEventListener('mouseleave', clearSvgHover);
 
     // Keyboard shortcuts for Replay when active
     document.addEventListener('keydown', (e) => {
