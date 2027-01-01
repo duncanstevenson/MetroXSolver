@@ -36,6 +36,10 @@
           <option value="sample">Sample Test Map</option>
         </select>
       </div>
+      <input type="file" id="input-import-txt" accept=".txt,text/plain" class="hidden">
+      <button id="btn-import-txt" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+        Import .txt
+      </button>
       <button id="btn-export-txt" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
         Export .txt
       </button>
@@ -817,6 +821,146 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       return text;
     }
 
+    // Extract raw [MAP] route lines from a scenario .txt string
+    function extractRawMapSection(scenarioText) {
+      const lines = scenarioText.split(/\r?\n/);
+      let section = '';
+      const mapLines = [];
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#') || line.startsWith('//')) continue;
+        if (line.startsWith('[') && line.endsWith(']')) {
+          section = line.slice(1, -1).trim().toUpperCase();
+          continue;
+        }
+        if (section === 'MAP' && line.includes('|')) {
+          mapLines.push(line);
+        }
+      }
+      return mapLines.join('\n');
+    }
+
+    function normalizeMapSignature(text) {
+      return parseMapRoutes(text)
+        .map(r => `${r.name}|${r.windows}|${r.gold}|${r.silver}|${r.stations.join(' ')}`)
+        .join('\n');
+    }
+
+    function cardObjectToChipToken(card) {
+      if (card.type === 'TRANSFER') return 'T';
+      if (card.type === 'FREE') return 'FREE';
+      if (card.type === 'SKIP') return 'S' + card.value;
+      return String(card.value);
+    }
+
+    function importScenarioText(scenarioText, sourceName) {
+      const statusEl = document.getElementById('solver-status');
+      const extractedMap = extractRawMapSection(scenarioText);
+      const parsed = (typeof MetroXEngine !== 'undefined' && MetroXEngine.parseScenario)
+        ? MetroXEngine.parseScenario(scenarioText)
+        : null;
+
+      if (!parsed || (parsed.map.routes.length === 0 && parsed.turns.length === 0)) {
+        statusEl.textContent = `Could not import "${sourceName || 'file'}": no valid [MAP] or [TURNS] section found.`;
+        statusEl.className = "text-xs text-rose-400 font-semibold";
+        return;
+      }
+
+      closeOppPicker();
+
+      // 1. Restore map (and sync preset selector)
+      if (extractedMap) {
+        rawMapText = extractedMap;
+        document.getElementById('map-raw-text').value = rawMapText;
+
+        const presetSelect = document.getElementById('select-map-preset');
+        const importedSig = normalizeMapSignature(rawMapText);
+        let matchedPreset = null;
+        for (const [key, preset] of Object.entries(MAP_PRESETS)) {
+          if (normalizeMapSignature(preset.raw) === importedSig) {
+            matchedPreset = key;
+            break;
+          }
+        }
+        const existingCustomOpt = presetSelect.querySelector('option[value="__custom__"]');
+        if (matchedPreset) {
+          if (existingCustomOpt) existingCustomOpt.remove();
+          currentPreset = matchedPreset;
+          presetSelect.value = matchedPreset;
+        } else {
+          if (!existingCustomOpt) {
+            const opt = document.createElement('option');
+            opt.value = '__custom__';
+            opt.textContent = 'Custom (Imported)';
+            presetSelect.appendChild(opt);
+          }
+          currentPreset = '__custom__';
+          presetSelect.value = '__custom__';
+        }
+      }
+
+      // 2. Restore settings
+      if (parsed.settings) {
+        document.getElementById('setting-strict').checked = !parsed.settings.allow_short_use;
+        document.getElementById('setting-validate-deck').checked = (parsed.settings.validate_deck !== false);
+        const maxStatesInput = document.getElementById('setting-max-states');
+        if (maxStatesInput && !Number.isNaN(parsed.settings.max_states)) {
+          maxStatesInput.value = parsed.settings.max_states;
+        }
+      }
+
+      // 3. Restore turns
+      turnsList = parsed.turns.map(cardObjectToChipToken);
+
+      // 4. Restore opponent wins
+      opponentTimings = {};
+      parsed.map.routes.forEach((route, idx) => {
+        const oppTurn = parsed.opponent_finish_turns[idx];
+        if (oppTurn !== undefined && oppTurn < 999999 && oppTurn >= 1) {
+          opponentTimings[route.name] = oppTurn;
+        }
+      });
+
+      renderMap();
+      renderTurns();
+
+      const oppCount = Object.values(opponentTimings).filter(t => t >= 1 && t <= turnsList.length).length;
+      const routeCount = parseMapRoutes(rawMapText).length;
+      statusEl.textContent = `Loaded "${sourceName || 'scenario.txt'}" (${routeCount} lines, ${turnsList.length} turns, ${oppCount} opponent ${oppCount === 1 ? 'win' : 'wins'})`;
+      statusEl.className = "text-xs text-teal-400 font-medium";
+    }
+
+    // Import .txt button & file input
+    document.getElementById('btn-import-txt').addEventListener('click', () => {
+      document.getElementById('input-import-txt').click();
+    });
+
+    document.getElementById('input-import-txt').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        importScenarioText(String(ev.target.result || ''), file.name);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Support drag-and-drop .txt import anywhere on the page
+    document.body.addEventListener('dragover', (e) => {
+      e.preventDefault();
+    });
+    document.body.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file || !file.name.toLowerCase().endsWith('.txt')) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        importScenarioText(String(ev.target.result || ''), file.name);
+      };
+      reader.readAsText(file);
+    });
+
     // Export .txt
     document.getElementById('btn-export-txt').addEventListener('click', () => {
       const content = buildScenarioString();
@@ -831,6 +975,10 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
     // Select map preset
     document.getElementById('select-map-preset').addEventListener('change', (e) => {
+      const customOpt = e.target.querySelector('option[value="__custom__"]');
+      if (e.target.value !== '__custom__' && customOpt) {
+        customOpt.remove();
+      }
       loadPreset(e.target.value);
     });
 
