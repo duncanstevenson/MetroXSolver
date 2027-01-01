@@ -570,6 +570,115 @@ bool test_exclusive_branching_route() {
     return true;
 }
 
+// Test 18: Optimality certificate (proven_optimal & upper_bound) and inevitable empty-station penalty UB
+bool test_optimality_certificate_and_tight_penalty_bound() {
+    // 1. Complete search on solvable map must certify proven_optimal == true and upper_bound == total_score
+    std::string exact_text =
+        "[MAP]\n"
+        "LineA | 2 | 6 | 3 | S1 S2 S3 S4\n"
+        "LineB | 2 | 4 | 2 | S4 S5 S6\n"
+        "\n"
+        "[TURNS]\n"
+        "3 2 3\n";
+
+    Scenario sc_exact = parse_scenario_string(exact_text);
+    MetroXSolver solver_exact(sc_exact);
+    Solution sol_exact = solver_exact.solve(false);
+    ASSERT_TRUE(sol_exact.proven_optimal);
+    ASSERT_EQ(sol_exact.upper_bound, sol_exact.total_score);
+    ASSERT_EQ(sol_exact.total_score, 10);
+
+    // 2. Inevitable empty-station penalty bound: 25 stations, 1 window, single '2' card -> >= 23 empty (-10)
+    std::string sparse_text =
+        "[MAP]\n"
+        "LongLine | 1 | 10 | 5 | S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25\n"
+        "\n"
+        "[TURNS]\n"
+        "2\n";
+
+    Scenario sc_sparse = parse_scenario_string(sparse_text);
+    MetroXSolver solver_sparse(sc_sparse);
+    BoardState blank_state;
+    int ub = solver_sparse.compute_upper_bound(blank_state, 0);
+    ASSERT_EQ(ub, -10);
+
+    Solution sol_sparse = solver_sparse.solve(false);
+    ASSERT_TRUE(sol_sparse.proven_optimal);
+    ASSERT_EQ(sol_sparse.total_score, -10);
+    ASSERT_EQ(sol_sparse.upper_bound, -10);
+    return true;
+}
+
+// Test 19: 1D interval-stabbing route pruning and per-transfer-turn matroid reachability bound
+bool test_interval_stabbing_and_matroid_transfer_bounds() {
+    // Part A: LineA has 1 remaining window, private stops at P1,P2 (pos 0..1) and P3,P4 (pos 8..9)
+    // separated by 6 shared stops H1..H6. A single '5' card (no SKIP, no FREE) cannot span pos 0..9!
+    std::string span_text =
+        "[MAP]\n"
+        "LineA | 2 | 10 | 5 | P1 P2 H1 H2 H3 H4 H5 H6 P3 P4\n"
+        "LineB | 2 | 2  | 1 | H1 H2 H3 H4 H5 H6\n"
+        "\n"
+        "[TURNS]\n"
+        "5\n";
+
+    Scenario sc_span = parse_scenario_string(span_text);
+    MetroXSolver solver_span(sc_span);
+    BoardState st_span;
+    st_span.windows_used[0] = 1; // Only 1 window left on LineA
+    int ub_span = solver_span.compute_upper_bound(st_span, 0);
+    // LineA (+10) is impossible in 1 window of '5'; at most LineB (+2) + penalty <= 2
+    ASSERT_TRUE(ub_span < 10);
+
+    // Part B: Immediate Turn-1 TRANSFER cannot teleport past 5 unmarked private stops to H_BIG (deg 3 = +6)
+    std::string tr_text =
+        "[MAP]\n"
+        "LineA | 2 | 4 | 2 | A1 A2 A3 A4 A5 H_BIG\n"
+        "LineB | 2 | 4 | 2 | B1 B2 H_BIG\n"
+        "LineC | 2 | 4 | 2 | C1 C2 H_BIG\n"
+        "\n"
+        "[TURNS]\n"
+        "TRANSFER\n";
+
+    Scenario sc_tr = parse_scenario_string(tr_text);
+    MetroXSolver solver_tr(sc_tr);
+    BoardState st_tr;
+    int ub_tr = solver_tr.compute_upper_bound(st_tr, 0);
+    // 10 total stations; 1 mark leaves 9 empty (-4 penalty); frontier stops A1/B1/C1 have deg 1 (+2 pts) -> UB = -2
+    ASSERT_EQ(ub_tr, -2);
+    return true;
+}
+
+// Test 20: Canonical FREE interior barrier alignment before unmarked hub in strict mode
+bool test_free_card_interior_alignment_and_solver_parity() {
+    // Under strict mode (allow_short_use: false), Cross1 & Cross2 must spend the two early '2's on [X1,X2]
+    // and [Y1,Y2], leaving Main as the only route with open windows for [FREE, 4, 2, TRANSFER].
+    // FREE must mark interior stop S2 so '4' marks [S1] (blocked at S2), '2' marks [S3,S4], and TRANSFER
+    // hits 3-line hub H1 (+6 transfer + Main +2 + Cross1 +10 + Cross2 +10 + 0 penalty = 28 pts).
+    std::string puzzle_text =
+        "[MAP]\n"
+        "Main   | 3 | 2  | 1 | S1 S2 S3 S4 H1\n"
+        "Cross1 | 1 | 10 | 5 | X1 X2 H1\n"
+        "Cross2 | 1 | 10 | 5 | Y1 Y2 H1\n"
+        "\n"
+        "[SETTINGS]\n"
+        "allow_short_use: false\n"
+        "validate_deck: false\n"
+        "\n"
+        "[TURNS]\n"
+        "2 2 FREE 4 2 TRANSFER\n";
+
+    Scenario sc = parse_scenario_string(puzzle_text);
+    MetroXSolver solver(sc);
+    Solution sol = solver.solve(false);
+    ASSERT_TRUE(sol.proven_optimal);
+    ASSERT_EQ(sol.transfer_score, 6);
+    ASSERT_EQ(sol.route_score, 22);
+    ASSERT_EQ(sol.penalty, 0);
+    ASSERT_EQ(sol.total_score, 28);
+    ASSERT_EQ(sol.upper_bound, 28);
+    return true;
+}
+
 int main() {
     std::cout << "========================================\n";
     std::cout << "       METRO X C++ TEST SUITE           \n";
@@ -592,6 +701,9 @@ int main() {
     RUN_TEST(test_deck_validation_solver_enforcement_and_opt_out);
     RUN_TEST(test_bidirectional_loop_route);
     RUN_TEST(test_exclusive_branching_route);
+    RUN_TEST(test_optimality_certificate_and_tight_penalty_bound);
+    RUN_TEST(test_interval_stabbing_and_matroid_transfer_bounds);
+    RUN_TEST(test_free_card_interior_alignment_and_solver_parity);
 
     std::cout << "========================================\n";
     std::cout << "Tests Passed: " << g_tests_passed << " / " << g_tests_run << "\n";

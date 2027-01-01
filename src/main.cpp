@@ -115,8 +115,11 @@ void print_playbook(const Scenario& sc, const Solution& sol) {
     std::cout << "  Empty Stations (" << sol.empty_stations << " left)  : " 
               << sol.penalty << " pts (penalty)\n";
     std::cout << "---------------------------------------------------------\n";
-    std::cout << "  TOTAL THEORETICAL MAX    : " << sol.total_score << " POINTS\n";
+    std::cout << "  TOTAL THEORETICAL MAX    : " << sol.total_score << " POINTS"
+              << (sol.proven_optimal ? " (PROVEN OPTIMAL)" : (" (UB <= " + std::to_string(sol.upper_bound) + ")")) << "\n";
     std::cout << "=========================================================\n";
+    std::cout << "  Proven Optimal           : " << (sol.proven_optimal ? "YES" : "NO") << "\n";
+    std::cout << "  Global Upper Bound       : " << sol.upper_bound << " pts\n";
     std::cout << "  States Evaluated         : " << sol.states_evaluated << "\n";
     std::cout << "  Compute Time             : " << sol.search_time_ms << " ms\n\n";
 }
@@ -124,6 +127,8 @@ void print_playbook(const Scenario& sc, const Solution& sol) {
 void print_json(const Scenario& sc, const Solution& sol) {
     std::cout << "{\n";
     std::cout << "  \"total_score\": " << sol.total_score << ",\n";
+    std::cout << "  \"upper_bound\": " << sol.upper_bound << ",\n";
+    std::cout << "  \"proven_optimal\": " << (sol.proven_optimal ? "true" : "false") << ",\n";
     std::cout << "  \"route_score\": " << sol.route_score << ",\n";
     std::cout << "  \"transfer_score\": " << sol.transfer_score << ",\n";
     std::cout << "  \"empty_stations\": " << sol.empty_stations << ",\n";

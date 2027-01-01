@@ -505,6 +505,113 @@ ForkLine | 2 | 6 | 3 | S1 S2 | BRANCH a:6/3:A1 A2 A3 ; b:3/2:B1
     assertEqual(solFull.total_score, 6);
   });
 
+  // Test 18: Optimality certificate (proven_optimal & upper_bound) and inevitable empty-station penalty UB
+  test("test_optimality_certificate_and_tight_penalty_bound", () => {
+    const exactText = `
+[MAP]
+LineA | 2 | 6 | 3 | S1 S2 S3 S4
+LineB | 2 | 4 | 2 | S4 S5 S6
+
+[TURNS]
+3 2 3
+`;
+    const solExact = engine.solveMetroX(exactText);
+    assertTrue(solExact.proven_optimal, "Solvable small map must certify proven_optimal = true");
+    assertEqual(solExact.upper_bound, solExact.total_score);
+    assertEqual(solExact.total_score, 10);
+
+    const sparseText = `
+[MAP]
+LongLine | 1 | 10 | 5 | S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25
+
+[TURNS]
+2
+`;
+    const scSparse = engine.parseScenario(sparseText);
+    const solverSparse = new engine.MetroXSolver(scSparse);
+    const blankState = {
+      stations_marked: 0n,
+      completed_routes_mask: 0,
+      windows_used: [0],
+      transfer_score: 0,
+      route_score: 0
+    };
+    assertEqual(solverSparse.computeUpperBound(blankState, 0), -10, "UB must reflect inevitable -10 empty penalty");
+
+    const solSparse = solverSparse.solve();
+    assertTrue(solSparse.proven_optimal);
+    assertEqual(solSparse.total_score, -10);
+    assertEqual(solSparse.upper_bound, -10);
+  });
+
+  // Test 19: 1D interval-stabbing route pruning and per-transfer-turn matroid reachability bound
+  test("test_interval_stabbing_and_matroid_transfer_bounds", () => {
+    const spanText = `
+[MAP]
+LineA | 2 | 10 | 5 | P1 P2 H1 H2 H3 H4 H5 H6 P3 P4
+LineB | 2 | 2  | 1 | H1 H2 H3 H4 H5 H6
+
+[TURNS]
+5
+`;
+    const scSpan = engine.parseScenario(spanText);
+    const solverSpan = new engine.MetroXSolver(scSpan);
+    const stSpan = {
+      stations_marked: 0n,
+      completed_routes_mask: 0,
+      windows_used: [1, 0], // Only 1 window left on LineA
+      transfer_score: 0,
+      route_score: 0
+    };
+    const ubSpan = solverSpan.computeUpperBound(stSpan, 0);
+    assertTrue(ubSpan < 10, "1D interval stabbing must prune LineA (+10) when 1 card of 5 cannot span pos 0..9");
+
+    const trText = `
+[MAP]
+LineA | 2 | 4 | 2 | A1 A2 A3 A4 A5 H_BIG
+LineB | 2 | 4 | 2 | B1 B2 H_BIG
+LineC | 2 | 4 | 2 | C1 C2 H_BIG
+
+[TURNS]
+TRANSFER
+`;
+    const scTr = engine.parseScenario(trText);
+    const solverTr = new engine.MetroXSolver(scTr);
+    const stTr = {
+      stations_marked: 0n,
+      completed_routes_mask: 0,
+      windows_used: [0, 0, 0],
+      transfer_score: 0,
+      route_score: 0
+    };
+    const ubTr = solverTr.computeUpperBound(stTr, 0);
+    assertEqual(ubTr, -2, "Immediate Turn-1 TRANSFER cannot teleport past unmarked stops to H_BIG");
+  });
+
+  // Test 20: Canonical FREE interior barrier alignment before unmarked hub in strict mode
+  test("test_free_card_interior_alignment_and_solver_parity", () => {
+    const puzzleText = `
+[MAP]
+Main   | 3 | 2  | 1 | S1 S2 S3 S4 H1
+Cross1 | 1 | 10 | 5 | X1 X2 H1
+Cross2 | 1 | 10 | 5 | Y1 Y2 H1
+
+[SETTINGS]
+allow_short_use: false
+validate_deck: false
+
+[TURNS]
+2 2 FREE 4 2 TRANSFER
+`;
+    const sol = engine.solveMetroX(puzzleText);
+    assertTrue(sol.proven_optimal, "Strict-mode FREE interior alignment puzzle must prove optimal");
+    assertEqual(sol.transfer_score, 6);
+    assertEqual(sol.route_score, 22);
+    assertEqual(sol.penalty, 0);
+    assertEqual(sol.total_score, 28);
+    assertEqual(sol.upper_bound, 28);
+  });
+
   function runAll() {
     const outputLines = [
       "========================================",

@@ -6,9 +6,9 @@ Guidance for AI coding agents working in this repository (**Metro X Solver**).
 
 Theoretical maximum score optimizer and Web Studio UI for the flip-and-write board game **Metro X** (Hisashi Hayashi). Given a subway map, a sequence of revealed Transit cards, and opponent route-completion turns, it computes the optimal move sequence to maximize score.
 
-The project maintains **two feature-parity engines**:
-- **C++20 CLI Engine (`src/`)** — native solver using `std::bitset<128>` bitboards, Beam Search warm-start, DFBnB, transposition memoization, and dead-route upper-bound pruning.
-- **Pure JavaScript Engine (`ui/metrox_engine.js`)** — zero-dependency UMD/CommonJS/browser port using `BigInt` bitmasks so the Web Studio works 100% client-side (e.g., GitHub Pages or embedded in another repository).
+The project maintains **two feature-parity v2 engines**:
+- **C++20 CLI Engine (`src/`)** — zero-allocation native solver using 2×64-bit (`Bit128`) station bitboards + 64-bit incremental path masks, Zobrist-deduplicated stratified Beam Search warm-start, root-sliced Anytime DFBnB, 2-way learned-bound transposition table, 1D interval-stabbing route bounds, per-transfer-turn transversal matroid matching, and coupled 0-1 subset branch-and-bound with optimality certificates (`proven_optimal`, `upper_bound`).
+- **Pure JavaScript Engine (`ui/metrox_engine.js`)** — zero-dependency UMD/CommonJS/browser port using unboxed 32-bit TypedArray bitboards and Structure-of-Arrays (SoA) Zobrist transposition tables so the Web Studio works 100% client-side (e.g., GitHub Pages or embedded in another repository).
 
 ## Repository Layout
 
@@ -16,7 +16,7 @@ The project maintains **two feature-parity engines**:
 | :--- | :--- |
 | `src/types.hpp` | `BoardState`, `Route`, `GameMap`, `Card`, `ScenarioSettings` (`allow_short_use`, `max_states`, `validate_deck`), empty-station penalty table, and OKAZU 20-card deck validator (`validate_turn_sequence`). |
 | `src/parser.hpp` | Scenario parser (`parse_scenario_stream`, `parse_scenario_string`, `load_scenario`) for `[MAP]`, `[SETTINGS]`, `[OPPONENTS]`, `[TURNS]`. |
-| `src/solver.hpp` | `MetroXSolver` (Beam Search warm-start + DFBnB + transposition table + Free-card-aware dead-route UB pruning + `max_states` budget + deck validation guard). `compute_upper_bound` and `generate_moves` are public for tests. |
+| `src/solver.hpp` | `MetroXSolver` v2 (Zobrist-deduplicated stratified Beam Search + root-sliced DFBnB + 2-way learned-UB TT + 1D interval-stabbing + per-transfer-turn matroid matching + coupled 0-1 route/Gold/transfer/penalty UB + `proven_optimal` / `upper_bound` reporting). `compute_upper_bound` and `generate_moves` are public for tests. |
 | `src/main.cpp` | CLI entry point supporting `--json`, `--strict` / `--allow-short-use`, `--max-states <N>` (`--budget`, `-b`), and `--no-deck-validation` / `--validate-deck`. |
 | `ui/metrox_engine.js` | Pure JS engine (`TRANSIT_DECK_COUNTS`, `validateTurnSequence`, `parseScenario`, `parseCardToken`, `cardToString`, `MetroXSolver`, `solveMetroX`, `getEmptyStationsPenalty`). |
 | `ui/metrox_maps.js` | Zero-dependency UMD/browser/CommonJS catalog of `MAP_PRESETS` and interactive SVG `BOARD_LAYOUTS` for all 8 official OKAZU maps (Tokyo, Osaka, Sendai, Hakata, Nagoya, Sapporo, Kobe, Kyoto) plus Sample. |
@@ -44,7 +44,7 @@ The project maintains **two feature-parity engines**:
   - Enforced strictly by default (`validate_deck = true`). Opt-out for synthetic tests via `[SETTINGS]` (`validate_deck: false`), CLI (`--no-deck-validation`), JS (`solveMetroX(text, { validate_deck: false })`), or the UI checkbox.
 - **Empty Station Penalty Table:** Currently follows the Gamewright English rulebook table (`0–4 → 0`, `5 → -1`, `6 → -2`, `7 → -3`, `8–9 → -4`, …, `18–19 → -9`, `20+ → -10`).
 - **Route Completion Timing:** Opponent finish turns are 1-indexed; completing on or before an opponent's turn (including ties) awards Gold, otherwise Silver.
-- **Dead-Route Upper-Bound Pruning:** When a route has 0 windows remaining, `compute_upper_bound` / `computeUpperBound` counts unmarked stations unreachable by any open intersecting line and only prunes the route bonus if that count exceeds `remaining_free_cards[turn]`.
+- **Combinatorial Upper Bounds & Optimality Certificates:** `compute_upper_bound` / `computeUpperBound` combines Free-card-aware dead-route elimination, 1D interval-stabbing private-stop bounds, per-transfer-turn transversal matroid reachability matching, inevitable empty-station penalty bounds, and coupled 0-1 route-subset + opponent Gold-deadline branch-and-bound. Both solvers return `upper_bound` and `proven_optimal` (`upper_bound == total_score`).
 - **Expansion Map Route Mechanics (C++ & JS Parity):**
   - **Bidirectional Loops (`| LOOP`):** Used by Sapporo `Streetcar (SC)` and Nagoya `Meijo (M)`. Each card played on a loop route may expand either clockwise or counterclockwise from its start station.
   - **Exclusive Branching (`| BRANCH a:G/S:... ; b:G/S:...`):** Used by Sendai `Tohoku (TH)`. Players may commit to at most one branch past the fork and earn only that branch's Gold/Silver bonus.
