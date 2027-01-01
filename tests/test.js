@@ -16,6 +16,7 @@
   let testsRun = 0;
   let testsPassed = 0;
   const results = [];
+  const registeredTests = [];
 
   function assertEqual(actual, expected, msg) {
     if (actual !== expected) {
@@ -30,14 +31,7 @@
   }
 
   function test(name, fn) {
-    testsRun++;
-    try {
-      fn();
-      testsPassed++;
-      results.push({ name, status: 'PASSED' });
-    } catch (err) {
-      results.push({ name, status: 'FAILED', error: err.message });
-    }
+    registeredTests.push({ name, fn });
   }
 
   // Test 1: Penalty table
@@ -612,7 +606,53 @@ validate_deck: false
     assertEqual(sol.upper_bound, 28);
   });
 
+  // Test 21: WASM bundle scenario serialization round-trip (loops, branches, settings) & solver parity
+  test("test_wasm_bundle_and_scenario_serialization_parity", () => {
+    const complexText = `
+[MAP]
+LoopLine | 2 | 8 | 4 | S1 S2 S3 S4 S5 | LOOP
+ForkLine | 2 | 6 | 3 | S3 S6 | BRANCH a:6/3:A1 A2 ; b:3/2:B1
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: false
+max_states: 50000
+
+[OPPONENTS]
+LoopLine : 2
+
+[TURNS]
+3 2 3
+`;
+    const parsed = engine.parseScenario(complexText);
+    const serialized = engine.serializeScenario(parsed);
+    const solDirect = engine.solveMetroX(complexText);
+    const solFromParsed = (new engine.MetroXSolver(parsed)).solve();
+    const solFromSerialized = engine.solveMetroX(serialized);
+
+    assertEqual(solFromParsed.total_score, solDirect.total_score, "Parsed Scenario object solve must match raw text solve");
+    assertEqual(solFromSerialized.total_score, solDirect.total_score, "Serialized scenario solve must match raw text solve");
+    assertEqual(solFromParsed.upper_bound, solDirect.upper_bound);
+    assertEqual(solFromParsed.proven_optimal, solDirect.proven_optimal);
+  });
+
   function runAll() {
+    testsRun = 0;
+    testsPassed = 0;
+    results.length = 0;
+
+    for (let i = 0; i < registeredTests.length; ++i) {
+      const t = registeredTests[i];
+      testsRun++;
+      try {
+        t.fn();
+        testsPassed++;
+        results.push({ name: t.name, status: 'PASSED' });
+      } catch (err) {
+        results.push({ name: t.name, status: 'FAILED', error: err.message });
+      }
+    }
+
     const outputLines = [
       "========================================",
       "     METRO X JAVASCRIPT TEST SUITE      ",

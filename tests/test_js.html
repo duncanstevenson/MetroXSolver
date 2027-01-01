@@ -18,13 +18,17 @@
   <script src="../ui/metrox_engine.js"></script>
   <script src="test.js"></script>
   <script>
-    window.addEventListener('DOMContentLoaded', () => {
-      const result = window.MetroXTests.runAll();
+    window.addEventListener('DOMContentLoaded', async () => {
       const outputEl = document.getElementById('output');
-      outputEl.textContent = result.output;
-      if (result.failed === 0) {
-        outputEl.className = 'passed';
-      } else {
+      try {
+        if (window.MetroXEngine && typeof window.MetroXEngine.ready === 'function') {
+          await window.MetroXEngine.ready();
+        }
+        const result = window.MetroXTests.runAll();
+        outputEl.textContent = result.output;
+        outputEl.className = (result.failed === 0) ? 'passed' : 'failed';
+      } catch (err) {
+        outputEl.textContent = 'FAILED: ' + (err && err.message ? err.message : String(err));
         outputEl.className = 'failed';
       }
     });

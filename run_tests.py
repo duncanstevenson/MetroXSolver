@@ -99,17 +99,26 @@ def run_js_tests():
     print(f"You can open '{html_test_path}' directly in any browser to verify JS tests.")
     return False
 
+def run_wasm_bundle_check():
+    print_header("VERIFYING WASM BUNDLE SYNC")
+    workspace = os.path.dirname(os.path.abspath(__file__))
+    build_script = os.path.join(workspace, "build_wasm.py")
+    res = subprocess.run([sys.executable, build_script, "--verify-hash"])
+    return res.returncode == 0
+
 def main():
+    wasm_sync_ok = run_wasm_bundle_check()
     cpp_ok = run_cpp_tests()
     js_ok = run_js_tests()
 
     print_header("FINAL TEST SUMMARY")
+    print(f"  WASM Bundle Sync : {'[PASSED]' if wasm_sync_ok else '[FAILED]'}")
     print(f"  C++ Tests        : {'[PASSED]' if cpp_ok else '[FAILED]'}")
     print(f"  JavaScript Tests : {'[PASSED]' if js_ok else '[FAILED]'}")
     print("=" * 50)
 
-    if cpp_ok and js_ok:
-        print("\n>>> ALL TESTS PASSED ACROSS BOTH LANGUAGES! <<<\n")
+    if wasm_sync_ok and cpp_ok and js_ok:
+        print("\n>>> ALL TESTS PASSED ACROSS C++ & WASM/JS! <<<\n")
         sys.exit(0)
     else:
         print("\n>>> SOME TESTS FAILED! <<<\n")

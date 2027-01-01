@@ -679,6 +679,49 @@ bool test_free_card_interior_alignment_and_solver_parity() {
     return true;
 }
 
+// Test 21: Warm-start + parallel Turn-1 root-branch sharding matches single-threaded solve
+bool test_warm_start_and_parallel_root_sharding() {
+    std::string puzzle_text =
+        "[MAP]\n"
+        "Main   | 3 | 2  | 1 | S1 S2 S3 S4 H1\n"
+        "Cross1 | 1 | 10 | 5 | X1 X2 H1\n"
+        "Cross2 | 1 | 10 | 5 | Y1 Y2 H1\n"
+        "\n"
+        "[SETTINGS]\n"
+        "allow_short_use: false\n"
+        "validate_deck: false\n"
+        "\n"
+        "[TURNS]\n"
+        "2 2 FREE 4 2 TRANSFER\n";
+
+    Scenario sc = parse_scenario_string(puzzle_text);
+    MetroXSolver single_solver(sc);
+    Solution single_sol = single_solver.solve(false);
+
+    MetroXSolver warm_solver(sc);
+    int open_branches = 0;
+    Solution warm_sol = warm_solver.solve_warm_start(open_branches);
+
+    int best_total = warm_sol.total_score;
+    int max_shard_ub = best_total;
+    if (!warm_sol.proven_optimal && open_branches > 0) {
+        const int W = 3;
+        for (int w = 0; w < W; ++w) {
+            MetroXSolver shard_solver(sc);
+            Solution sh = shard_solver.solve_root_shard(w, W, warm_sol.total_score);
+            if (sh.total_score > best_total) best_total = sh.total_score;
+            if (sh.upper_bound > max_shard_ub) max_shard_ub = sh.upper_bound;
+        }
+    } else {
+        max_shard_ub = warm_sol.upper_bound;
+    }
+    int final_ub = std::max(best_total, max_shard_ub);
+    ASSERT_EQ(best_total, single_sol.total_score);
+    ASSERT_EQ(final_ub, single_sol.upper_bound);
+    ASSERT_EQ((final_ub == best_total), single_sol.proven_optimal);
+    return true;
+}
+
 int main() {
     std::cout << "========================================\n";
     std::cout << "       METRO X C++ TEST SUITE           \n";
@@ -704,6 +747,7 @@ int main() {
     RUN_TEST(test_optimality_certificate_and_tight_penalty_bound);
     RUN_TEST(test_interval_stabbing_and_matroid_transfer_bounds);
     RUN_TEST(test_free_card_interior_alignment_and_solver_parity);
+    RUN_TEST(test_warm_start_and_parallel_root_sharding);
 
     std::cout << "========================================\n";
     std::cout << "Tests Passed: " << g_tests_passed << " / " << g_tests_run << "\n";

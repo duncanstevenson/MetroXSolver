@@ -175,7 +175,7 @@ int main(int argc, char* argv[]) {
     bool cli_override_settings = false;
     bool cli_allow_short_use = true;
     bool cli_override_max_states = false;
-    uint64_t cli_max_states = 250000;
+    uint64_t cli_max_states = 1500000;
     bool cli_override_validate_deck = false;
     bool cli_validate_deck = true;
     bool output_json = false;

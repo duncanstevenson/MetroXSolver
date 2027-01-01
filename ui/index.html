@@ -96,9 +96,13 @@
       <button id="btn-export-txt" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
         Export .txt
       </button>
-      <button id="btn-solve" class="px-5 py-2 text-sm font-bold rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-lg shadow-emerald-950/40 transition flex items-center gap-2">
+      <button id="btn-stop-solve" class="hidden px-3.5 py-2 text-xs font-bold rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition items-center gap-1.5 whitespace-nowrap" title="Stop search early and show the best playbook found so far">
+        <span class="inline-block w-2.5 h-2.5 bg-rose-400 rounded-sm"></span>
+        Stop
+      </button>
+      <button id="btn-solve" class="px-5 py-2 text-sm font-bold rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-lg shadow-emerald-950/40 transition flex items-center gap-2 whitespace-nowrap">
         <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M4.5 3.5v13l12-6.5-12-6.5z"/></svg>
-        Run Solver
+        <span id="btn-solve-label">Run Solver</span>
       </button>
     </div>
   </header>
@@ -152,7 +156,7 @@
             <div class="text-xs text-slate-400">Limit DFBnB exploration depth (0 = unlimited search)</div>
           </div>
           <div class="flex items-center gap-1.5">
-            <input type="number" id="setting-max-states" min="0" step="50000" value="250000"
+            <input type="number" id="setting-max-states" min="0" step="250000" value="1500000"
                    class="w-28 px-2.5 py-1 bg-slate-900 border border-slate-700 rounded-lg text-xs text-teal-300 font-mono text-right focus:outline-none focus:border-teal-500">
           </div>
         </div>
@@ -946,7 +950,7 @@
       const strict = document.getElementById('setting-strict').checked;
       const validateDeck = document.getElementById('setting-validate-deck').checked;
       const maxStatesInput = document.getElementById('setting-max-states');
-      const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 250000;
+      const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 1500000;
       let text = `[MAP]\n${rawMapText.trim()}\n\n`;
       text += `[SETTINGS]\nallow_short_use: ${!strict}\nmax_states: ${maxStates}\nvalidate_deck: ${validateDeck}\n\n`;
       text += `[OPPONENTS]\n`;
@@ -2604,7 +2608,10 @@
       document.getElementById('metric-penalty').textContent = `${data.penalty} (${data.empty_stations} left)`;
       document.getElementById('metric-time').textContent = `${Math.round(data.search_time_ms)} ms`;
 
-      if (hasOptInfo && data.proven_optimal) {
+      if (data.cancelled) {
+        statusEl.textContent = `Stopped early — best found: ${data.total_score} pts${hasUb ? ` (upper bound ≤ ${data.upper_bound} pts)` : ''} in ${Math.round(data.search_time_ms)} ms (${data.states_evaluated.toLocaleString()} states evaluated)`;
+        statusEl.className = "text-xs text-amber-300 font-medium";
+      } else if (hasOptInfo && data.proven_optimal) {
         statusEl.textContent = `Proven optimal (${data.total_score} pts) in ${Math.round(data.search_time_ms)} ms (${data.states_evaluated.toLocaleString()} states evaluated)`;
         statusEl.className = "text-xs text-emerald-400 font-medium";
       } else if (hasUb) {
@@ -2680,8 +2687,42 @@
       setResultsTab('replay');
     }
 
-    // Solve via client-side engine (with backend fallback)
-    document.getElementById('btn-solve').addEventListener('click', async () => {
+    // Solve via client-side WASM engine (parallel Web Workers with file:// & backend fallbacks)
+    let activeSolveAbort = null;
+    const btnSolveEl = document.getElementById('btn-solve');
+    const btnSolveLabelEl = document.getElementById('btn-solve-label');
+    const btnStopSolveEl = document.getElementById('btn-stop-solve');
+
+    function setSolvingUiState(isSolving) {
+      if (isSolving) {
+        btnSolveEl.disabled = true;
+        btnSolveEl.classList.add('opacity-60', 'cursor-not-allowed');
+        if (btnSolveLabelEl) btnSolveLabelEl.textContent = 'Solving...';
+        if (btnStopSolveEl) {
+          btnStopSolveEl.classList.remove('hidden');
+          btnStopSolveEl.classList.add('flex');
+        }
+      } else {
+        btnSolveEl.disabled = false;
+        btnSolveEl.classList.remove('opacity-60', 'cursor-not-allowed');
+        if (btnSolveLabelEl) btnSolveLabelEl.textContent = 'Run Solver';
+        if (btnStopSolveEl) {
+          btnStopSolveEl.classList.add('hidden');
+          btnStopSolveEl.classList.remove('flex');
+        }
+      }
+    }
+
+    if (btnStopSolveEl) {
+      btnStopSolveEl.addEventListener('click', () => {
+        if (activeSolveAbort) {
+          activeSolveAbort.abort();
+        }
+      });
+    }
+
+    btnSolveEl.addEventListener('click', async () => {
+      if (activeSolveAbort) return;
       if (turnsList.length === 0) {
         alert("Please add at least one transit card to the turns sequence.");
         return;
@@ -2691,7 +2732,7 @@
       const strict = document.getElementById('setting-strict').checked;
       const validateDeck = document.getElementById('setting-validate-deck').checked;
       const maxStatesInput = document.getElementById('setting-max-states');
-      const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 250000;
+      const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 1500000;
 
       if (validateDeck) {
         const validation = getDeckValidation();
@@ -2703,31 +2744,53 @@
       }
 
       stopReplayAutoplay();
-      statusEl.textContent = "Computing optimal placements...";
+      statusEl.textContent = "Computing optimal placements (WASM)...";
       statusEl.className = "text-xs text-amber-400 font-semibold animate-pulse";
 
       const scenarioText = buildScenarioString();
 
-      // 1. Try pure client-side JavaScript engine (works on GitHub Pages, offline, zero server needed)
-      if (typeof MetroXEngine !== 'undefined' && MetroXEngine.solveMetroX) {
-        // Wrap in setTimeout to allow UI to render the 'Computing...' state
-        setTimeout(() => {
-          try {
-            const data = MetroXEngine.solveMetroX(scenarioText, { 
+      // 1. Client-side C++20 WebAssembly engine (parallel Web Workers on HTTP/HTTPS, direct WASM on file://)
+      if (typeof MetroXEngine !== 'undefined' && (MetroXEngine.solveMetroXAsync || MetroXEngine.solveMetroX)) {
+        activeSolveAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        setSolvingUiState(true);
+        try {
+          let data;
+          if (MetroXEngine.solveMetroXAsync) {
+            data = await MetroXEngine.solveMetroXAsync(scenarioText, {
+              allow_short_use: !strict,
+              max_states: maxStates,
+              validate_deck: validateDeck,
+              signal: activeSolveAbort ? activeSolveAbort.signal : undefined,
+              returnBestOnCancel: true,
+              onProgress: (prog) => {
+                if (prog.phase === 'warm_done') {
+                  statusEl.textContent = `Warm-start found ${prog.best_score} pts (UB ≤ ${prog.upper_bound}) • Searching ${prog.open_branches} branches across ${prog.num_workers} WASM threads...`;
+                } else if (prog.phase === 'shard_done') {
+                  statusEl.textContent = `Best so far: ${prog.best_score} pts (UB ≤ ${prog.upper_bound}) • ${prog.done_workers}/${prog.num_workers} WASM threads finished (${prog.states_evaluated.toLocaleString()} states)...`;
+                }
+              }
+            });
+          } else {
+            await new Promise(r => setTimeout(r, 20));
+            data = MetroXEngine.solveMetroX(scenarioText, {
               allow_short_use: !strict,
               max_states: maxStates,
               validate_deck: validateDeck
             });
-            renderSolution(data, scenarioText);
-          } catch (err) {
-            statusEl.textContent = err.message || "Error running solver.";
-            statusEl.className = "text-xs text-rose-400 font-semibold";
           }
-        }, 20);
+          renderSolution(data, scenarioText);
+        } catch (err) {
+          statusEl.textContent = err.message || "Error running solver.";
+          statusEl.className = "text-xs text-rose-400 font-semibold";
+        } finally {
+          activeSolveAbort = null;
+          setSolvingUiState(false);
+        }
         return;
       }
 
-      // 2. Fallback to backend API if running via server.py
+      // 2. Fallback to backend API if running via server.py without MetroXEngine
+      setSolvingUiState(true);
       try {
         const response = await fetch('/api/solve', {
           method: 'POST',
@@ -2745,6 +2808,8 @@
         statusEl.textContent = "Error running solver.";
         statusEl.className = "text-xs text-rose-400 font-semibold";
         alert("Failed to run solver: " + err.message);
+      } finally {
+        setSolvingUiState(false);
       }
     });
 

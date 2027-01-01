@@ -1,5 +1,7 @@
 #pragma once
+#ifndef __EMSCRIPTEN__
 #include <iostream>
+#endif
 #include <vector>
 #include <string>
 #include <bitset>
@@ -68,7 +70,7 @@ struct GameMap {
 
 struct ScenarioSettings {
     bool allow_short_use = true; // If false, forces using all available squares (no voluntary underfilling)
-    uint64_t max_states = 250000; // Search state budget (0 = unlimited search)
+    uint64_t max_states = 1500000; // Search state budget (0 = unlimited search)
     bool validate_deck = true; // Enforce OKAZU Brand 20-card Transit deck + 6 reshuffle rules
 };
 

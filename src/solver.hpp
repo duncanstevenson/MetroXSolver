@@ -2,7 +2,9 @@
 #include "types.hpp"
 #include "parser.hpp"
 #include <vector>
+#ifndef __EMSCRIPTEN__
 #include <iostream>
+#endif
 #include <chrono>
 #include <numeric>
 #include <stdexcept>
@@ -86,7 +88,11 @@ public:
         if (scenario.settings.validate_deck) {
             DeckValidationResult validation = validate_turn_sequence(scenario.turns);
             if (!validation.valid) {
+#if defined(__EXCEPTIONS) || defined(__cpp_exceptions)
                 throw std::invalid_argument(validation.summary());
+#else
+                return Solution{};
+#endif
             }
         }
 
@@ -128,10 +134,14 @@ public:
         }
         run_beam_search(beam_w);
 
+#ifndef __EMSCRIPTEN__
         if (verbose) {
             std::cout << "[Solver] Warm-start Beam Search finished with score: "
                       << best_score << " (LB established)\n";
         }
+#else
+        (void)verbose;
+#endif
 
         // Check root UB immediately before DFBnB
         int root_delta_ub = compute_fast_delta_ub(init_state, 0);
@@ -159,6 +169,142 @@ public:
         sol.playbook = best_playbook;
         sol.states_evaluated = states_evaluated;
         sol.search_time_ms = elapsed.count();
+        return sol;
+    }
+
+    // Phase-1 warm-start (Beam Search + exact root & Turn-1 UB check, zero 29MB TT allocation).
+    // Sets `out_open_branches` to the count of Turn-1 branches still above `best_score`.
+    Solution solve_warm_start(int& out_open_branches) {
+        if (scenario.settings.validate_deck) {
+            DeckValidationResult validation = validate_turn_sequence(scenario.turns);
+            if (!validation.valid) {
+#if defined(__EXCEPTIONS) || defined(__cpp_exceptions)
+                throw std::invalid_argument(validation.summary());
+#else
+                return Solution{};
+#endif
+            }
+        }
+
+        auto start_time = std::chrono::high_resolution_clock::now();
+        out_open_branches = 0;
+
+        best_score = -99999;
+        best_playbook.clear();
+        best_solution_breakdown = {};
+        states_evaluated = 0;
+
+        const int T = (int)scenario.turns.size();
+        FastState init_state = make_initial_fast_state();
+
+        if (T == 0) {
+            int empty_st = map.total_stations;
+            int pen = get_empty_stations_penalty(empty_st);
+            Solution sol;
+            sol.total_score = pen;
+            sol.upper_bound = pen;
+            sol.proven_optimal = true;
+            sol.empty_stations = empty_st;
+            sol.penalty = pen;
+            sol.states_evaluated = 1;
+            auto end_time = std::chrono::high_resolution_clock::now();
+            sol.search_time_ms = std::chrono::duration<double, std::milli>(end_time - start_time).count();
+            return sol;
+        }
+
+        const size_t pool_depths = (size_t)(T + 2);
+        raw_moves_pool.resize(pool_depths * MAX_MOVES_BUF);
+        children_pool.resize(pool_depths * MAX_MOVES_BUF);
+        move_stack_pool.resize(pool_depths);
+
+        int beam_w = 3500;
+        if (max_states_budget > 0 && max_states_budget < 12000) {
+            beam_w = (int)std::max<uint64_t>(16, max_states_budget / 4);
+        }
+        run_beam_search(beam_w);
+
+        int root_delta_ub = compute_fast_delta_ub(init_state, 0);
+        int global_ub = std::max(best_score, root_delta_ub);
+        states_evaluated = 1;
+
+        if (global_ub > best_score) {
+            FastMove* raw_moves = &raw_moves_pool[0];
+            int nmoves = generate_fast_moves(init_state, 0, raw_moves, /*canonical_prune=*/true);
+            int max_child_ub = best_score;
+            int open_cnt = 0;
+            for (int i = 0; i < nmoves; ++i) {
+                FastState nxt = apply_fast_move(init_state, 0, raw_moves[i]);
+                int nxt_acc = (int)nxt.route_score + (int)nxt.transfer_score;
+                int d_ub = (num_turns == 1)
+                    ? get_empty_stations_penalty(map.total_stations - (int)nxt.marked_count)
+                    : compute_fast_delta_ub(nxt, 1);
+                int t_ub = nxt_acc + d_ub;
+                if (t_ub > best_score) {
+                    open_cnt++;
+                    if (t_ub > max_child_ub) max_child_ub = t_ub;
+                }
+            }
+            global_ub = std::min(global_ub, max_child_ub);
+            out_open_branches = (global_ub > best_score) ? open_cnt : 0;
+        }
+
+        auto end_time = std::chrono::high_resolution_clock::now();
+        Solution sol;
+        sol.total_score = best_score;
+        sol.upper_bound = std::max(best_score, global_ub);
+        sol.proven_optimal = (sol.upper_bound == sol.total_score);
+        sol.route_score = best_solution_breakdown.route_score;
+        sol.transfer_score = best_solution_breakdown.transfer_score;
+        sol.empty_stations = best_solution_breakdown.empty_stations;
+        sol.penalty = best_solution_breakdown.penalty;
+        sol.playbook = best_playbook;
+        sol.states_evaluated = states_evaluated;
+        sol.search_time_ms = std::chrono::duration<double, std::milli>(end_time - start_time).count();
+        return sol;
+    }
+
+    // Phase-2 parallel shard solver over Turn-1 root branches (`idx % num_workers == worker_id`).
+    // Seeded with `initial_lb` from Phase-1 warm-start; populates `sol.playbook` iff a score > `initial_lb` is found.
+    Solution solve_root_shard(int worker_id, int num_workers, int initial_lb) {
+        auto start_time = std::chrono::high_resolution_clock::now();
+        if (num_workers < 1) num_workers = 1;
+        if (worker_id < 0) worker_id = 0;
+
+        best_score = initial_lb;
+        best_playbook.clear();
+        best_solution_breakdown = {};
+        states_evaluated = 0;
+
+        const int T = (int)scenario.turns.size();
+        if (T == 0) {
+            Solution sol;
+            sol.total_score = initial_lb;
+            sol.upper_bound = initial_lb;
+            sol.proven_optimal = true;
+            return sol;
+        }
+
+        const size_t pool_depths = (size_t)(T + 2);
+        raw_moves_pool.resize(pool_depths * MAX_MOVES_BUF);
+        children_pool.resize(pool_depths * MAX_MOVES_BUF);
+        move_stack_pool.resize(pool_depths);
+
+        FastState init_state = make_initial_fast_state();
+        init_tt();
+        int shard_ub = run_root_search(init_state, worker_id, num_workers, /*count_root_node=*/false);
+
+        auto end_time = std::chrono::high_resolution_clock::now();
+        Solution sol;
+        sol.total_score = best_score;
+        sol.upper_bound = std::max(best_score, shard_ub);
+        sol.proven_optimal = (sol.upper_bound == sol.total_score);
+        sol.route_score = best_solution_breakdown.route_score;
+        sol.transfer_score = best_solution_breakdown.transfer_score;
+        sol.empty_stations = best_solution_breakdown.empty_stations;
+        sol.penalty = best_solution_breakdown.penalty;
+        sol.playbook = best_playbook;
+        sol.states_evaluated = states_evaluated;
+        sol.search_time_ms = std::chrono::duration<double, std::milli>(end_time - start_time).count();
         return sol;
     }
 
@@ -388,7 +534,7 @@ private:
     } best_solution_breakdown;
 
     uint64_t states_evaluated = 0;
-    uint64_t max_states_budget = 250000;
+    uint64_t max_states_budget = 1500000;
     uint64_t active_slice_limit = 0;
     bool slice_aborted = false;
 
@@ -2542,8 +2688,8 @@ private:
         return acc + learned_delta_ub;
     }
 
-    int run_root_search(const FastState& root) {
-        states_evaluated++;
+    int run_root_search(const FastState& root, int worker_id = 0, int num_workers = 1, bool count_root_node = true) {
+        if (count_root_node) states_evaluated++;
         FastMove* raw_moves = &raw_moves_pool[0];
         int nmoves = generate_fast_moves(root, 0, raw_moves, /*canonical_prune=*/true);
         if (nmoves == 0) return best_score;
@@ -2573,9 +2719,21 @@ private:
 
         if (branches.empty()) return best_score;
 
-        std::sort(branches.begin(), branches.end(), [](const RootBranch& a, const RootBranch& b) {
+        std::stable_sort(branches.begin(), branches.end(), [](const RootBranch& a, const RootBranch& b) {
             return a.order_score > b.order_score;
         });
+
+        if (num_workers > 1) {
+            std::vector<RootBranch> shard;
+            shard.reserve((branches.size() + (size_t)num_workers - 1) / (size_t)num_workers);
+            for (size_t idx = 0; idx < branches.size(); ++idx) {
+                if ((int)(idx % (size_t)num_workers) == worker_id) {
+                    shard.push_back(branches[idx]);
+                }
+            }
+            branches.swap(shard);
+            if (branches.empty()) return best_score;
+        }
 
         uint64_t slice_size = (max_states_budget > 0 && max_states_budget < 8192)
             ? std::max<uint64_t>(64, max_states_budget / std::max<size_t>(1, branches.size()))

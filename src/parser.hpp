@@ -1,9 +1,26 @@
 #pragma once
 #include "types.hpp"
+#ifndef __EMSCRIPTEN__
 #include <fstream>
-#include <sstream>
 #include <iostream>
+#include <iterator>
+#endif
+#include <cstdlib>
 #include <map>
+
+inline int safe_stoi(const std::string& s, int fallback = 0) noexcept {
+    if (s.empty()) return fallback;
+    char* end = nullptr;
+    long v = std::strtol(s.c_str(), &end, 10);
+    return (end != s.c_str()) ? static_cast<int>(v) : fallback;
+}
+
+inline uint64_t safe_stoull(const std::string& s, uint64_t fallback = 0) noexcept {
+    if (s.empty()) return fallback;
+    char* end = nullptr;
+    unsigned long long v = std::strtoull(s.c_str(), &end, 10);
+    return (end != s.c_str()) ? static_cast<uint64_t>(v) : fallback;
+}
 
 struct Scenario {
     GameMap map;
@@ -21,10 +38,30 @@ inline std::string trim(const std::string& str) {
 
 inline std::vector<std::string> split(const std::string& str, char delimiter) {
     std::vector<std::string> tokens;
-    std::string token;
-    std::istringstream token_stream(str);
-    while (std::getline(token_stream, token, delimiter)) {
-        tokens.push_back(trim(token));
+    size_t start = 0;
+    while (start <= str.size()) {
+        size_t pos = str.find(delimiter, start);
+        if (pos == std::string::npos) {
+            tokens.push_back(trim(str.substr(start)));
+            break;
+        }
+        tokens.push_back(trim(str.substr(start, pos - start)));
+        start = pos + 1;
+    }
+    return tokens;
+}
+
+inline std::vector<std::string> split_ws(const std::string& str) {
+    std::vector<std::string> tokens;
+    size_t i = 0;
+    const size_t n = str.size();
+    while (i < n) {
+        while (i < n && (str[i] == ' ' || str[i] == '\t' || str[i] == '\r' || str[i] == '\n')) ++i;
+        if (i >= n) break;
+        size_t j = i;
+        while (j < n && str[j] != ' ' && str[j] != '\t' && str[j] != '\r' && str[j] != '\n') ++j;
+        tokens.push_back(str.substr(i, j - i));
+        i = j;
     }
     return tokens;
 }
@@ -42,18 +79,18 @@ inline Card parse_card_token(const std::string& token) {
     if (upper.rfind("S", 0) == 0 || upper.rfind("SKIP", 0) == 0) {
         int val = 0;
         if (upper.rfind("SKIP", 0) == 0) {
-            val = std::stoi(upper.substr(4));
+            val = safe_stoi(upper.substr(4));
         } else {
-            val = std::stoi(upper.substr(1));
+            val = safe_stoi(upper.substr(1));
         }
         return Card{CardType::SKIP, val};
     }
     // Number card
-    int val = std::stoi(upper);
+    int val = safe_stoi(upper);
     return Card{CardType::NUMBER, val};
 }
 
-inline Scenario parse_scenario_stream(std::istream& is) {
+inline Scenario parse_scenario_string(const std::string& text) {
     Scenario scenario;
     std::string line;
     std::string current_section = "";
@@ -81,8 +118,17 @@ inline Scenario parse_scenario_stream(std::istream& is) {
     };
     std::vector<RawRoute> raw_routes;
 
-    while (std::getline(is, line)) {
-        line = trim(line);
+    size_t line_start = 0;
+    const size_t text_len = text.size();
+    while (line_start <= text_len) {
+        size_t nl = text.find('\n', line_start);
+        if (nl == std::string::npos) {
+            line = trim(text.substr(line_start));
+            line_start = text_len + 1;
+        } else {
+            line = trim(text.substr(line_start, nl - line_start));
+            line_start = nl + 1;
+        }
         if (line.empty() || line[0] == '#' || (line.size() >= 2 && line.substr(0, 2) == "//")) {
             continue;
         }
@@ -98,15 +144,10 @@ inline Scenario parse_scenario_stream(std::istream& is) {
             if (parts.size() >= 5) {
                 RawRoute rr;
                 rr.name = parts[0];
-                rr.windows = std::stoi(parts[1]);
-                rr.gold = std::stoi(parts[2]);
-                rr.silver = std::stoi(parts[3]);
-
-                std::istringstream station_stream(parts[4]);
-                std::string st_name;
-                while (station_stream >> st_name) {
-                    rr.station_names.push_back(st_name);
-                }
+                rr.windows = safe_stoi(parts[1]);
+                rr.gold = safe_stoi(parts[2]);
+                rr.silver = safe_stoi(parts[3]);
+                rr.station_names = split_ws(parts[4]);
 
                 // Optional 6th field: LOOP or BRANCH a:5/3:S1 S2 ; b:3/2:S3 S4
                 if (parts.size() >= 6 && !parts[5].empty()) {
@@ -127,17 +168,13 @@ inline Scenario parse_scenario_stream(std::istream& is) {
                                 rb.label = bparts[0];
                                 auto gs = split(bparts[1], '/');
                                 if (gs.size() >= 2) {
-                                    rb.gold = std::stoi(gs[0]);
-                                    rb.silver = std::stoi(gs[1]);
+                                    rb.gold = safe_stoi(gs[0]);
+                                    rb.silver = safe_stoi(gs[1]);
                                 } else {
                                     rb.gold = rr.gold;
                                     rb.silver = rr.silver;
                                 }
-                                std::istringstream bss(bparts[2]);
-                                std::string bst;
-                                while (bss >> bst) {
-                                    rb.station_names.push_back(bst);
-                                }
+                                rb.station_names = split_ws(bparts[2]);
                                 rr.branches.push_back(rb);
                             }
                         }
@@ -152,7 +189,7 @@ inline Scenario parse_scenario_stream(std::istream& is) {
             auto parts = split(line, ':');
             if (parts.size() >= 2) {
                 std::string r_name = parts[0];
-                int turn_num = std::stoi(parts[1]);
+                int turn_num = safe_stoi(parts[1]);
                 opp_finish_map[r_name] = turn_num;
             }
         } else if (current_section == "SETTINGS") {
@@ -169,7 +206,7 @@ inline Scenario parse_scenario_stream(std::istream& is) {
                 } else if (key == "disable_short_use" || key == "strict_fill" || key == "force_full_fill") {
                     scenario.settings.allow_short_use = !(val == "true" || val == "1" || val == "yes");
                 } else if (key == "max_states" || key == "max_states_budget" || key == "budget" || key == "states_budget") {
-                    scenario.settings.max_states = std::stoull(val);
+                    scenario.settings.max_states = safe_stoull(val);
                 } else if (key == "validate_deck" || key == "deck_validation" || key == "validate_turns") {
                     scenario.settings.validate_deck = (val == "true" || val == "1" || val == "yes");
                 } else if (key == "skip_deck_validation" || key == "disable_deck_validation" || key == "no_deck_validation") {
@@ -177,9 +214,7 @@ inline Scenario parse_scenario_stream(std::istream& is) {
                 }
             }
         } else if (current_section == "TURNS") {
-            std::istringstream turn_stream(line);
-            std::string token;
-            while (turn_stream >> token) {
+            for (const auto& token : split_ws(line)) {
                 scenario.turns.push_back(parse_card_token(token));
             }
         }
@@ -285,9 +320,10 @@ inline Scenario parse_scenario_stream(std::istream& is) {
     return scenario;
 }
 
-inline Scenario parse_scenario_string(const std::string& text) {
-    std::istringstream iss(text);
-    return parse_scenario_stream(iss);
+#ifndef __EMSCRIPTEN__
+inline Scenario parse_scenario_stream(std::istream& is) {
+    std::string content((std::istreambuf_iterator<char>(is)), std::istreambuf_iterator<char>());
+    return parse_scenario_string(content);
 }
 
 inline Scenario load_scenario(const std::string& filepath) {
@@ -297,3 +333,4 @@ inline Scenario load_scenario(const std::string& filepath) {
     }
     return parse_scenario_stream(file);
 }
+#endif

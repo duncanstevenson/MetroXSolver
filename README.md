@@ -30,8 +30,8 @@ LineB | 3 | 8 | 4 | S6 S3 S7 S8 S9
 # Set to false to force using all available squares unless blocked.
 allow_short_use: true
 
-# Search state budget limit (default: 250000, 0 = unlimited)
-max_states: 250000
+# Search state budget limit (default: 1500000, 0 = unlimited)
+max_states: 1500000
 
 # Validate turn sequence against the 20-card Transit deck + '6' reshuffle (default: true)
 validate_deck: true
@@ -79,9 +79,9 @@ g++ -O3 -std=c++20 -I src src/main.cpp -o metrox_solver.exe
 
 ---
 
-## Interactive Web UI Studio & Client-Side Engine
+## Interactive Web UI Studio & Client-Side WebAssembly Engine
 
-A web-based interface and standalone JavaScript solver are included in [`ui/`](ui/). It runs **100% in the browser** with zero dependencies, making it ready for **GitHub Pages (`github.io`)** or embedding into any other site.
+A web-based interface and single-file C++20 WebAssembly solver bundle ([`ui/metrox_engine.js`](ui/metrox_engine.js), generated via `python build_wasm.py`) are included in [`ui/`](ui/). It runs **100% in the browser** with zero dependencies and multi-core Web Worker parallelism, making it ready for **GitHub Pages (`github.io`)** or embedding into any other site.
 
 ### Running Locally (Zero Server Needed)
 You can directly double-click or open [`ui/index.html`](ui/index.html) in any web browser, or serve it with Python:
@@ -106,8 +106,8 @@ Then embed the UI via an `<iframe>` or link to `metrox/ui/index.html`:
 <iframe src="metrox/ui/index.html" class="w-full h-[800px] border-none"></iframe>
 ```
 
-### Option B: Use the Pure JavaScript Solver Library (`ui/metrox_engine.js`)
-If you have an existing React, Vue, Next.js, or vanilla JS site in another repo, copy [`ui/metrox_engine.js`](ui/metrox_engine.js). It has zero dependencies and works with both ES Modules and standard `<script>` tags:
+### Option B: Use the Single-File WebAssembly Solver Library (`ui/metrox_engine.js`)
+If you have an existing React, Vue, Next.js, or vanilla JS site in another repo, copy [`ui/metrox_engine.js`](ui/metrox_engine.js). The compiled C++20 WebAssembly binary is embedded directly inside the JS file, so it has zero external dependencies or `.wasm` fetch requirements and works with CommonJS, ES bundlers, and standard `<script>` tags:
 
 ```javascript
 // Via script tag:
@@ -126,13 +126,13 @@ LineB | 2 | 6 | 3 | S5 S2 S6
 const check = MetroXEngine.validateTurnSequence(["3", "4", "6", "3"]);
 console.log("Valid:", check.valid, "Remaining:", check.remaining_counts);
 
-// Instant client-side solve (< 50ms):
-const solution = MetroXEngine.solveMetroX(scenario, {
+// Multi-core parallel Web Worker WASM solve (recommended in browser):
+const solution = await MetroXEngine.solveMetroXAsync(scenario, {
   allow_short_use: true,
-  max_states: 250000,
+  max_states: 1500000,
   validate_deck: true
 });
-console.log("Max Score:", solution.total_score);
+console.log("Max Score:", solution.total_score, "Optimal:", solution.proven_optimal);
 console.log("Playbook:", solution.playbook);
 ```
 
