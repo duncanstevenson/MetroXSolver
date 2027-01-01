@@ -1,0 +1,29 @@
+# ===================================================================
+# METRO X - NAGOYA MAP (Official OKAZU Brand Expansion Map)
+# 9 Lines | 23 Train Car Windows | 79 Unique Stations
+# Note: Meijo (M) is a 22-station bidirectional closed loop (| LOOP): each
+# card may expand clockwise or counterclockwise from M1 (closes S_EM -> M1).
+# ===================================================================
+
+[MAP]
+# Format: RouteName | Windows | GoldBonus | SilverBonus | StationIDs (Start -> End) [| LOOP or BRANCH ...]
+Tsurumai (T)    | 3 | 6 | 4 | T1 T2 T3 S_ST S_HT T6 S_MT T8 S_ST2 T10 S_MT2 T12 T13 T14
+Aonami (AN)     | 2 | 4 | 2 | S_ANHS AN2 AN3 AN4 AN5 AN6 AN7 AN8
+Higashiyama (H) | 3 | 7 | 5 | H1 H2 H3 H4 S_ANHS S_HT S_HM H8 S_HS H10 S_HM2 H12 H13 H14 S_HL
+Sakura-dori (S) | 4 | 6 | 4 | S1 S_ANHS S3 S_ST S_SM S6 S_HS S8 S_ST2 S10 S11 S_SM2 S13 S14 S15 S16
+Meijo (M)       | 4 | 8 | 6 | M1 S_MT M3 S_HM S_SM M6 M7 S_KM S_MY1 S_MY2 S_MY3 M12 S_HM2 M14 M15 S_MT2 M17 M18 S_SM2 M20 M21 S_EM | LOOP
+Meiko (E)       | 2 | 3 | 2 | S_EM E2 E3 E4 E5 E6 E7
+Kamiiida (K)    | 1 | 2 | 1 | K1 S_KM
+Yutorito (Y)    | 2 | 3 | 2 | S_MY1 S_MY2 S_MY3 Y4 Y5 Y6 Y7
+Linimo (L)      | 2 | 2 | 1 | S_HL L2 L3 L4 L5 L6
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: true
+
+[OPPONENTS]
+# Enter turn numbers when opponents complete routes (e.g. Higashiyama (H) : 8)
+
+[TURNS]
+# Enter transit cards sequence here
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3

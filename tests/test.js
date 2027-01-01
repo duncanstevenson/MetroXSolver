@@ -450,6 +450,61 @@ validate_deck: false
     assertEqual(solSettings.total_score, 6);
   });
 
+  // Test 16: Bidirectional loop route expands from either end per card
+  test("test_bidirectional_loop_route", () => {
+    const text = `
+[MAP]
+CrossLine | 1 | 2 | 1 | S3
+LoopLine  | 2 | 8 | 4 | S1 S2 S3 S4 S5 | LOOP
+
+[SETTINGS]
+validate_deck: false
+
+[TURNS]
+2 2 2
+`;
+    const sc = engine.parseScenario(text);
+    assertTrue(sc.map.routes[1].is_loop, "LoopLine must be parsed as a loop");
+    assertEqual(sc.map.routes[1].reverse_stations.length, 5);
+    assertEqual(sc.map.routes[1].reverse_stations[0], sc.map.routes[1].stations[0]);
+    assertEqual(sc.map.routes[1].reverse_stations[1], sc.map.routes[1].stations[4]);
+
+    const sol = engine.solveMetroX(text);
+    assertEqual(sol.total_score, 10, "Bidirectional loop should complete both lines for 10 pts");
+    assertEqual(sol.route_score, 10);
+    assertEqual(sol.empty_stations, 0);
+  });
+
+  // Test 17: Mutually-exclusive branching route (choose branch a OR b, never both)
+  test("test_exclusive_branching_route", () => {
+    const shortText = `
+[MAP]
+ForkLine | 1 | 6 | 3 | S1 S2 | BRANCH a:6/3:A1 A2 A3 ; b:3/2:B1
+
+[TURNS]
+3
+`;
+    const scShort = engine.parseScenario(shortText);
+    assertTrue(scShort.map.routes[0].is_branching, "ForkLine must be parsed as branching");
+    assertEqual(scShort.map.routes[0].branches.length, 2);
+    assertEqual(scShort.map.total_stations, 6);
+
+    const solShort = engine.solveMetroX(shortText);
+    assertEqual(solShort.route_score, 3, "Single 3 card should complete branch b for +3 pts");
+    assertEqual(solShort.total_score, 3);
+
+    const fullText = `
+[MAP]
+ForkLine | 2 | 6 | 3 | S1 S2 | BRANCH a:6/3:A1 A2 A3 ; b:3/2:B1
+
+[TURNS]
+5 2
+`;
+    const solFull = engine.solveMetroX(fullText);
+    assertEqual(solFull.route_score, 6, "Must score only branch a (+6), never both branches");
+    assertEqual(solFull.total_score, 6);
+  });
+
   function runAll() {
     const outputLines = [
       "========================================",

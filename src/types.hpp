@@ -35,14 +35,27 @@ struct Card {
     }
 };
 
+struct RouteBranch {
+    std::string label;
+    int gold_bonus = 0;
+    int silver_bonus = 0;
+    std::vector<int> stations; // Full path: trunk + branch stations
+    StationMask mask;          // All stations in this branch path
+    StationMask exclusive_mask;// Stations unique to this branch (past fork)
+};
+
 struct Route {
     int id;
     std::string name;
     int max_windows;
     int gold_bonus;
     int silver_bonus;
-    std::vector<int> stations; // Station IDs in order from Start to End
-    StationMask mask;          // Bitmask of all stations in this route
+    std::vector<int> stations;         // Station IDs in order from Start to End (all stations for branching)
+    StationMask mask;                  // Bitmask of all stations in this route
+    bool is_loop = false;              // Bidirectional loop (can expand either way from stations[0])
+    std::vector<int> reverse_stations; // [s_0, s_{k-1}, ..., s_1] for loop routes
+    bool is_branching = false;         // Exclusive branching route (choose at most one branch)
+    std::vector<RouteBranch> branches;
 };
 
 struct GameMap {
@@ -152,6 +165,7 @@ struct Move {
     bool is_transfer = false;
     int transfer_station = -1;
     int transfer_points = 0;
+    int branch_choice = -1;          // Committed branch index for branching routes (-1 = none/undecided)
     
     // Line completion events triggered by this move
     std::vector<int> completed_routes;
@@ -164,8 +178,15 @@ struct BoardState {
     StationMask stations_marked;
     uint32_t completed_routes_mask = 0; // bitmask of completed routes
     uint8_t windows_used[MAX_LINES] = {0};
+    int8_t branch_choices[MAX_LINES];
     int16_t transfer_score = 0;
     int16_t route_score = 0;
+
+    BoardState() {
+        for (int i = 0; i < MAX_LINES; ++i) {
+            branch_choices[i] = -1;
+        }
+    }
 
     bool operator==(const BoardState& other) const {
         if (stations_marked != other.stations_marked) return false;
@@ -174,6 +195,7 @@ struct BoardState {
         if (route_score != other.route_score) return false;
         for (int i = 0; i < MAX_LINES; ++i) {
             if (windows_used[i] != other.windows_used[i]) return false;
+            if (branch_choices[i] != other.branch_choices[i]) return false;
         }
         return true;
     }

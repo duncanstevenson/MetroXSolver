@@ -6,6 +6,7 @@
   <title>Metro X - Game State & Solver Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="metrox_engine.js"></script>
+  <script src="metrox_maps.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
@@ -69,9 +70,23 @@
       <div class="flex items-center gap-2">
         <label for="select-map-preset" class="text-xs text-slate-400 font-medium">Preset:</label>
         <select id="select-map-preset" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 focus:outline-none focus:border-teal-500 transition cursor-pointer">
-          <option value="tokyo" selected>Tokyo / Metro City (OKAZU)</option>
-          <option value="osaka">Osaka / Tube Town (OKAZU)</option>
-          <option value="sample">Sample Test Map</option>
+          <optgroup label="Base Maps (OKAZU)">
+            <option value="tokyo" selected>Tokyo / Metro City</option>
+            <option value="osaka">Osaka / Tube Town</option>
+          </optgroup>
+          <optgroup label="Extension Pack 1">
+            <option value="sendai">Sendai</option>
+            <option value="hakata">Hakata</option>
+            <option value="nagoya">Nagoya</option>
+          </optgroup>
+          <optgroup label="Extension Pack 2">
+            <option value="sapporo">Sapporo</option>
+            <option value="kobe">Kobe</option>
+            <option value="kyoto">Kyoto</option>
+          </optgroup>
+          <optgroup label="Other">
+            <option value="sample">Sample Test Map</option>
+          </optgroup>
         </select>
       </div>
       <input type="file" id="input-import-txt" accept=".txt,text/plain" class="hidden">
@@ -358,46 +373,8 @@
   </div>
 
   <script>
-    const MAP_PRESETS = {
-      tokyo: {
-        name: "Tokyo / Metro City (OKAZU)",
-        raw: `Fukutoshin (F) | 2 | 2 | 1 | S_FY1 S_FY2 S_FY3 S_FY4 S_FY5 S_FYM F7 F8 S_FM S_FC S_FZG
-Yurakucho (Y) | 2 | 4 | 2 | S_FY1 S_FY2 S_FY3 S_FY4 S_FY5 S_FYM Y7 S_YTN S_YN S_YMNZG S_YCH Y12 Y13 Y14
-Tozai (T) | 3 | 7 | 5 | T1 T2 T3 S_YTN S_TZ S_MCTZ S_TG S_TH T9 T10 T11 T12 T13 T14
-Marunouchi (M) | 3 | 5 | 3 | M1 M2 M3 M4 S_FM S_MN S_YMNZG S_MCGN S_MCH S_MGH S_MCTZ S_MC M13 S_MN2 M15 S_FYM
-Chiyoda (C) | 3 | 4 | 2 | C1 S_FC S_CZG C4 S_MCGN S_MCH S_YCH S_MCTZ S_MC C10 C11 C12 S_CH C14
-Hanzomon (Z) | 2 | 4 | 2 | S_FZG S_CZG S_ZG S_YMNZG S_TZ Z6 S_MCTZ S_ZG2 Z9 Z10 Z11
-Ginza (G) | 2 | 5 | 3 | S_FZG S_CZG S_ZG S_YMNZG S_MCGN G6 S_MGH S_TG S_ZG2 S_GH1 S_GH2 G12 G13
-Hibiya (H) | 3 | 6 | 4 | H1 H2 H3 S_MCH S_YCH S_MGH H7 H8 S_TH H10 S_GH1 S_GH2 H13 S_CH
-Namboku (N) | 3 | 4 | 2 | N1 N2 N3 S_MCGN S_YMNZG S_MN S_YN S_YTN S_MN2 N10 N11 N12 N13`,
-        opponents: { "Fukutoshin (F)": 6, "Tozai (T)": 10 }
-      },
-      osaka: {
-        name: "Osaka / Tube Town (OKAZU)",
-        raw: `Midosuji (M) | 3 | 6 | 4 | M1 M2 M3 M4 S_MYC S_MYN S_MYS S_MY S_MK S_MT M11 M12 M13 M14
-Yotsubashi (Y) | 2 | 3 | 2 | Y1 Y2 S_MYC S_MYN S_MYS S_MY Y7 Y8 S_YP
-Sennichimae (S) | 3 | 3 | 2 | S1 S_SC S_SN S4 S_MYS S_KS S_TS S8 S_IS S10 S11
-Chuo (C) | 2 | 5 | 3 | S_CP C2 C3 S_SC S_MYC S_KC S_TC S_NC S_IC C10 C11
-New tram (P) | 2 | 2 | 1 | S_CP P2 P3 P4 P5 S_YP
-Nagahori Tsurumi-ryokuchi (N) | 3 | 4 | 2 | N1 S_SN N3 S_MYN S_KN N6 S_TN N8 S_NC N10 S_IN N12 N13
-Sakaisuji (K) | 2 | 4 | 2 | S_KT1 K2 S_KT2 K4 S_KC S_KN S_KS K8 S_MK K10
-Imazatosuji (I) | 2 | 4 | 2 | I1 I2 S_IT I4 I5 S_IN I7 S_IC S_IS
-Tanimachi (T) | 4 | 7 | 5 | T1 S_IT T3 T4 S_KT1 T6 S_KT2 T8 S_TC S_TN S_TS T12 S_MT T14 T15 T16 T17 T18`,
-        opponents: { "Tanimachi (T)": 10, "Midosuji (M)": 8 }
-      },
-      sample: {
-        name: "Sample Test Map",
-        raw: `LineA | 2 | 6 | 3 | S1 S2 S3 S4 S10 S5
-LineB | 3 | 8 | 4 | S6 S3 S7 S8 S9
-LineC | 2 | 7 | 3 | S11 S12 S7 S10 S13
-LineD | 2 | 6 | 3 | S14 S15 S7 S16 S17
-LineE | 3 | 8 | 4 | S18 S14 S19 S20 S21
-LineF | 2 | 7 | 3 | S22 S23 S20 S10 S24
-LineG | 2 | 6 | 3 | S25 S26 S20 S27 S28
-LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
-        opponents: { "LineA": 8, "LineC": 11, "LineE": 14 }
-      }
-    };
+    const MAP_PRESETS = (typeof MetroXMaps !== 'undefined' && MetroXMaps.MAP_PRESETS) ? MetroXMaps.MAP_PRESETS : {};
+    const BOARD_LAYOUTS = (typeof MetroXMaps !== 'undefined' && MetroXMaps.BOARD_LAYOUTS) ? MetroXMaps.BOARD_LAYOUTS : {};
 
     // State management
     let currentPreset = 'tokyo';
@@ -430,12 +407,43 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         if (!trimmed || trimmed.startsWith('#')) continue;
         const parts = trimmed.split('|').map(p => p.trim());
         if (parts.length >= 5) {
+          const stations = parts[4].split(/\s+/).filter(Boolean);
+          const seen = new Set(stations);
+          let isLoop = false;
+          let isBranching = false;
+          let modifier = '';
+
+          if (parts.length >= 6 && parts[5]) {
+            modifier = parts[5].trim();
+            const modUpper = modifier.toUpperCase();
+            if (modUpper === 'LOOP' || modUpper === 'BIDIRECTIONAL') {
+              isLoop = true;
+            } else if (modUpper.startsWith('BRANCH')) {
+              isBranching = true;
+              const specs = modifier.slice(6).trim().split(';');
+              for (const bspec of specs) {
+                const bparts = bspec.split(':').map(s => s.trim());
+                if (bparts.length >= 3) {
+                  for (const st of bparts[2].split(/\s+/).filter(Boolean)) {
+                    if (!seen.has(st)) {
+                      seen.add(st);
+                      stations.push(st);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
           routes.push({
             name: parts[0],
-            windows: parseInt(parts[1]),
-            gold: parseInt(parts[2]),
-            silver: parseInt(parts[3]),
-            stations: parts[4].split(/\s+/)
+            windows: parseInt(parts[1], 10),
+            gold: parseInt(parts[2], 10),
+            silver: parseInt(parts[3], 10),
+            stations,
+            isLoop,
+            isBranching,
+            modifier
           });
         }
       }
@@ -459,12 +467,18 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
       routes.forEach(r => {
         // Map Preview Card (compact single-row summary; raw stations editable via Edit Raw Text)
+        const tagHtml = r.isLoop
+          ? '<span class="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-semibold shrink-0 whitespace-nowrap" title="Bidirectional loop: expand either direction per card">↻ Loop</span>'
+          : (r.isBranching
+              ? '<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30 text-[10px] font-semibold shrink-0 whitespace-nowrap" title="Exclusive branch: choose one branch only">⑂ Branch</span>'
+              : '');
         const card = document.createElement('div');
         card.className = 'px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2 text-xs';
         card.innerHTML = `
           <div class="min-w-0 flex items-baseline gap-2">
             <span class="font-bold text-white truncate" title="${r.name}">${r.name}</span>
             <span class="text-[11px] text-slate-400 shrink-0 whitespace-nowrap">${r.windows}w · ${r.stations.length} stops</span>
+            ${tagHtml}
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold whitespace-nowrap">Gold +${r.gold}</span>
@@ -965,7 +979,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
     function normalizeMapSignature(text) {
       return parseMapRoutes(text)
-        .map(r => `${r.name}|${r.windows}|${r.gold}|${r.silver}|${r.stations.join(' ')}`)
+        .map(r => `${r.name}|${r.windows}|${r.gold}|${r.silver}|${r.stations.join(' ')}|${r.modifier || ''}`)
         .join('\n');
     }
 
@@ -1115,36 +1129,20 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         .replace(/'/g, '&#39;');
     }
 
-    const OFFICIAL_ROUTE_COLORS = {
-      // Tokyo (OKAZU)
-      'Fukutoshin (F)': '#92400e',
-      'Yurakucho (Y)': '#ca8a04',
-      'Tozai (T)': '#0ea5e9',
-      'Marunouchi (M)': '#dc2626',
-      'Chiyoda (C)': '#16a34a',
-      'Hanzomon (Z)': '#9333ea',
-      'Ginza (G)': '#f97316',
-      'Hibiya (H)': '#94a3b8',
-      'Namboku (N)': '#14b8a6',
-      // Osaka (OKAZU)
-      'Midosuji (M)': '#dc2626',
-      'Yotsubashi (Y)': '#2563eb',
-      'Sennichimae (S)': '#db2777',
-      'Chuo (C)': '#16a34a',
-      'New tram (P)': '#0284c7',
-      'Nagahori Tsurumi-ryokuchi (N)': '#84cc16',
-      'Sakaisuji (K)': '#92400e',
-      'Imazatosuji (I)': '#ea580c',
-      'Tanimachi (T)': '#9333ea'
-    };
-
     const FALLBACK_ROUTE_COLORS = [
       '#dc2626', '#2563eb', '#16a34a', '#9333ea', '#f97316',
       '#0ea5e9', '#db2777', '#ca8a04', '#14b8a6', '#84cc16'
     ];
 
-    function getRouteColor(routeName, idx) {
-      if (OFFICIAL_ROUTE_COLORS[routeName]) return OFFICIAL_ROUTE_COLORS[routeName];
+    function getRouteColor(routeName, idx, layoutKey) {
+      if (layoutKey && BOARD_LAYOUTS[layoutKey] && BOARD_LAYOUTS[layoutKey].colors && BOARD_LAYOUTS[layoutKey].colors[routeName]) {
+        return BOARD_LAYOUTS[layoutKey].colors[routeName];
+      }
+      for (const layout of Object.values(BOARD_LAYOUTS)) {
+        if (layout.colors && layout.colors[routeName]) {
+          return layout.colors[routeName];
+        }
+      }
       return FALLBACK_ROUTE_COLORS[idx % FALLBACK_ROUTE_COLORS.length];
     }
 
@@ -1187,80 +1185,6 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       }
       return `<span class="${sizeCls} rounded font-bold bg-blue-600/25 text-blue-300 border border-blue-500/40 whitespace-nowrap">${escapeHtml(cardStr)}</span>`;
     }
-
-    // --- Official Original Board Layouts (Exact OKAZU Tokyo & Osaka Coordinates) ---
-    const BOARD_LAYOUTS = {
-      tokyo: {
-        title: 'TOKYO',
-        watermark: { x: 705, y: 54 },
-        width: 945,
-        height: 528,
-        originX: 125,
-        originY: 36,
-        gridX: 52,
-        gridY: 50,
-        stations: {
-          S_FY1: [2, 0], S_FY2: [3, 0], S_FY3: [3, 1], S_FY4: [4, 1], S_FY5: [5, 1], S_FYM: [6, 1],
-          F7: [6, 2], F8: [6, 4], S_FM: [6, 5], S_FC: [6, 6], S_FZG: [5, 7],
-          Y7: [7, 2], S_YTN: [8, 3], S_YN: [8, 4], S_YMNZG: [8, 6], S_YCH: [10, 7], Y12: [12, 7], Y13: [14, 7], Y14: [15, 7],
-          T1: [4, 3], T2: [5, 3], T3: [7, 3], S_TZ: [9, 5], S_MCTZ: [11, 6], S_TG: [12, 6], S_TH: [13, 6],
-          T9: [14, 6], T10: [15, 6], T11: [15, 5], T12: [15, 4], T13: [15, 3], T14: [15, 2],
-          M1: [3, 4], M2: [3, 5], M3: [4, 5], M4: [5, 5], S_MN: [7, 5], S_MCGN: [8, 7], S_MCH: [9, 8], S_MGH: [11, 8],
-          S_MC: [11, 5], M13: [9, 2], S_MN2: [8, 1], M15: [7, 1],
-          C1: [4, 6], S_CZG: [6, 7], C4: [7, 7], C10: [11, 2], C11: [11, 1], C12: [11, 0], S_CH: [12, 0], C14: [14, 0],
-          S_ZG: [7, 6], Z6: [10, 5], S_ZG2: [12, 5], Z9: [14, 5], Z10: [14, 4], Z11: [14, 2],
-          G6: [9, 9], S_GH1: [12, 3], S_GH2: [12, 2], G12: [13, 2], G13: [13, 1],
-          H1: [4, 8], H2: [5, 8], H3: [6, 8], H7: [12, 8], H8: [13, 8], H10: [13, 4], H13: [12, 1],
-          N1: [5, 9], N2: [6, 9], N3: [7, 9], N10: [8, 0], N11: [7, 0], N12: [6, 0], N13: [5, 0]
-        },
-        headers: {
-          'Fukutoshin (F)': { label: 'Fukutoshin', bx: 28, by: 36,  labelPos: 'top', winX: [144, 167],      winY: 36,  connect: [177, 36] },
-          'Yurakucho (Y)':  { label: 'Yurakucho',  bx: 28, by: 86,  labelPos: 'top', winX: [144, 167],      winY: 86,  connect: [177, 86] },
-          'Tozai (T)':      { label: 'Tozai',      bx: 28, by: 186, labelPos: 'top', winX: [121, 144, 167], winY: 186, connect: [177, 186] },
-          'Marunouchi (M)': { label: 'Marunouchi', bx: 28, by: 236, labelPos: 'top', winX: [121, 144, 167], winY: 236, connect: [177, 236] },
-          'Chiyoda (C)':    { label: 'Chiyoda',    bx: 28, by: 294, labelPos: 'top', winX: [121, 144, 167], winY: 294, connect: [177, 294] },
-          'Hanzomon (Z)':   { label: 'Hanzomon',   bx: 28, by: 344, labelPos: 'top', winX: [144, 167],      winY: 344, connect: [177, 344] },
-          'Ginza (G)':      { label: 'Ginza',      bx: 28, by: 392, labelPos: 'top', winX: [144, 167],      winY: 392, connect: [177, 392] },
-          'Hibiya (H)':     { label: 'Hibiya',     bx: 28, by: 440, labelPos: 'top', winX: [121, 144, 167], winY: 440, connect: [177, 440] },
-          'Namboku (N)':    { label: 'Namboku',    bx: 28, by: 488, labelPos: 'top', winX: [121, 144, 167], winY: 488, connect: [177, 488] }
-        }
-      },
-      osaka: {
-        title: 'OSAKA',
-        watermark: { x: 108, y: 66 },
-        width: 985,
-        height: 576,
-        originX: 100,
-        originY: 40,
-        gridX: 56,
-        gridY: 50,
-        stations: {
-          M1: [6, 1], M2: [6, 2], M3: [6, 3], M4: [6, 4],
-          S_MYC: [6, 5], S_MYN: [6, 6], S_MYS: [6, 7], S_MY: [6, 8],
-          S_MK: [7, 9], S_MT: [9, 9], M11: [9, 10], M12: [10, 10], M13: [11, 10], M14: [12, 10],
-          Y1: [5, 3], Y2: [5, 4], Y7: [6, 9], Y8: [5, 9], S_YP: [5, 10],
-          S1: [4, 4], S_SC: [4, 5], S_SN: [4, 6], S4: [5, 7],
-          S_KS: [7, 7], S_TS: [9, 7], S8: [10, 7], S_IS: [11, 7], S10: [12, 7], S11: [13, 7],
-          S_CP: [1, 7], C2: [2, 6], C3: [3, 5], S_KC: [7, 5], S_TC: [9, 5], S_NC: [10, 5], S_IC: [11, 5], C10: [12, 5], C11: [13, 5],
-          P2: [1, 8], P3: [2, 9], P4: [3, 10], P5: [4, 10],
-          N1: [4, 7], N3: [5, 6], S_KN: [7, 6], N6: [8, 6], S_TN: [9, 6], N8: [10, 6], N10: [10, 4], S_IN: [11, 3], N12: [12, 3], N13: [13, 3],
-          S_KT1: [8, 2], K2: [8, 3], S_KT2: [8, 4], K4: [7, 4], K8: [7, 8], K10: [7, 10],
-          I1: [11, 0], I2: [12, 0], S_IT: [12, 1], I4: [12, 2], I5: [11, 2], I7: [11, 4],
-          T1: [13, 1], T3: [11, 1], T4: [10, 2], T6: [7, 3], T8: [9, 4], T12: [9, 8], T14: [10, 9], T15: [11, 9], T16: [12, 9], T17: [13, 9], T18: [13, 10]
-        },
-        headers: {
-          'Midosuji (M)':                  { label: 'Midosuji',    bx: 238, by: 90,  labelPos: 'top', winX: [320, 343, 366], winY: 90,  connect: [376, 90] },
-          'Yotsubashi (Y)':                { label: 'Yotsubashi',  bx: 274, by: 140, labelPos: 'top', winX: [357, 380],      winY: 140, connect: [380, 150] },
-          'Sennichimae (S)':               { label: 'Sennichimae', bx: 196, by: 190, labelPos: 'top', winX: [278, 301, 324], winY: 190, connect: [324, 200] },
-          'Chuo (C)':                      { label: 'Chuo',        bx: 100, by: 300, labelPos: 'top', winX: [133, 156],      winY: 340, connect: [156, 350] },
-          'New tram (P)':                  { label: 'New tram',    bx: 42,  by: 418, labelPos: 'top', winX: [68, 91],        winY: 458, connect: [101, 452] },
-          'Nagahori Tsurumi-ryokuchi (N)': { label: 'Nagahori',    bx: 242, by: 442, labelPos: 'top', winX: [324, 347, 370], winY: 442, connect: [324, 432] },
-          'Sakaisuji (K)':                 { label: 'Sakaisuji',   bx: 586, by: 90,  labelPos: 'top', winX: [525, 548],      winY: 90,  connect: [548, 100] },
-          'Imazatosuji (I)':               { label: 'Imazatosuji', bx: 552, by: 40,  labelPos: 'top', winX: [634, 657],      winY: 40,  connect: [667, 40] },
-          'Tanimachi (T)':                 { label: 'Tanimachi',   bx: 874, by: 90,  labelPos: 'top', winX: [828, 851, 874, 897], winY: 40, connect: [828, 50] }
-        }
-      }
-    };
 
     function detectBoardLayout(routes) {
       if (!routes || routes.length === 0) return null;
@@ -1319,7 +1243,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         if (svgWrap) svgWrap.classList.add('flex-1', 'min-h-0');
         const svgEl = document.getElementById('replay-board-svg');
         if (svgEl) {
-          svgEl.classList.remove('max-h-[29rem]');
+          svgEl.classList.remove('max-h-[29rem]', 'max-h-[36rem]');
           svgEl.classList.add('max-h-full');
         }
         btn.textContent = '✕ Close';
@@ -1331,7 +1255,9 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         if (svgWrap) svgWrap.classList.remove('flex-1', 'min-h-0');
         const svgEl = document.getElementById('replay-board-svg');
         if (svgEl) {
-          svgEl.classList.add('max-h-[29rem]');
+          const lay = replaySession && replaySession.boardLayoutKey ? BOARD_LAYOUTS[replaySession.boardLayoutKey] : null;
+          const normalMaxH = (lay && lay.height > lay.width) ? 'max-h-[36rem]' : 'max-h-[29rem]';
+          svgEl.classList.add(normalMaxH);
           svgEl.classList.remove('max-h-full');
         }
         btn.textContent = '⛶ Expand';
@@ -1413,16 +1339,27 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       if (parsed && parsed.map && parsed.map.routes.length > 0) {
         parsed.map.routes.forEach((r, idx) => {
           const stationNames = r.stations.map(sid => parsed.map.station_names[sid]);
+          const revNames = (r.reverse_stations || []).map(sid => parsed.map.station_names[sid]);
+          const branches = (r.branches || []).map(b => ({
+            label: b.label,
+            gold_bonus: b.gold_bonus,
+            silver_bonus: b.silver_bonus,
+            stations: b.stations.map(sid => parsed.map.station_names[sid])
+          }));
           const oppTurn = parsed.opponent_finish_turns[idx];
           const routeObj = {
             id: idx,
             name: r.name,
             shortCode: getShortRouteLabel(r.name),
-            color: getRouteColor(r.name, idx),
+            color: '#64748b',
             max_windows: r.max_windows,
             gold_bonus: r.gold_bonus,
             silver_bonus: r.silver_bonus,
             stations: stationNames,
+            is_loop: !!r.is_loop,
+            reverse_stations: revNames,
+            is_branching: !!r.is_branching,
+            branches,
             opponentTurn: (oppTurn !== undefined && oppTurn < 999999) ? oppTurn : null
           };
           routes.push(routeObj);
@@ -1435,17 +1372,26 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
             id: idx,
             name: r.name,
             shortCode: getShortRouteLabel(r.name),
-            color: getRouteColor(r.name, idx),
+            color: '#64748b',
             max_windows: r.windows,
             gold_bonus: r.gold,
             silver_bonus: r.silver,
             stations: r.stations.slice(),
+            is_loop: !!r.isLoop,
+            reverse_stations: [],
+            is_branching: !!r.isBranching,
+            branches: [],
             opponentTurn: (oppTurn !== undefined && oppTurn >= 1) ? oppTurn : null
           };
           routes.push(routeObj);
           routeByName.set(r.name, routeObj);
         });
       }
+
+      const detectedLayoutKey = detectBoardLayout(routes);
+      routes.forEach((r, idx) => {
+        r.color = getRouteColor(r.name, idx, detectedLayoutKey);
+      });
 
       routes.forEach(r => {
         r.stations.forEach(sname => {
@@ -1568,18 +1514,35 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
             if (markedList.length === 0) {
               shortFillNote = 'Burned window — line was already completely marked';
             } else if (cardVal > 0 && markedList.length < cardVal) {
+              // Pick the active traversal path (handles bidirectional loops and branching routes)
+              let candidatePaths = [activeRoute.stations];
+              if (activeRoute.is_loop && activeRoute.reverse_stations && activeRoute.reverse_stations.length > 0) {
+                candidatePaths = [activeRoute.stations, activeRoute.reverse_stations];
+              } else if (activeRoute.is_branching && activeRoute.branches && activeRoute.branches.length > 0) {
+                candidatePaths = activeRoute.branches.map(b => b.stations);
+              }
+              let matchedPath = candidatePaths[0];
+              for (const p of candidatePaths) {
+                const i0 = p.indexOf(markedList[0]);
+                const iLast = p.indexOf(markedList[markedList.length - 1]);
+                if (i0 >= 0 && iLast >= i0) {
+                  matchedPath = p;
+                  break;
+                }
+              }
+
               if (!isSkip) {
                 const lastStation = markedList[markedList.length - 1];
-                const lastIdx = activeRoute.stations.indexOf(lastStation);
-                if (lastIdx === activeRoute.stations.length - 1) {
+                const lastIdx = matchedPath.indexOf(lastStation);
+                if (lastIdx === matchedPath.length - 1) {
                   shortFillNote = 'Reached end of line';
-                } else if (lastIdx >= 0 && prev.markedStations.has(activeRoute.stations[lastIdx + 1])) {
-                  shortFillNote = `Blocked by already-marked stop (${activeRoute.stations[lastIdx + 1]})`;
+                } else if (lastIdx >= 0 && prev.markedStations.has(matchedPath[lastIdx + 1])) {
+                  shortFillNote = `Blocked by already-marked stop (${matchedPath[lastIdx + 1]})`;
                 } else if (lastIdx >= 0) {
-                  shortFillNote = `Short-fill — stopped early before hub ${activeRoute.stations[lastIdx + 1]}`;
+                  shortFillNote = `Short-fill — stopped early before hub ${matchedPath[lastIdx + 1]}`;
                 }
               } else {
-                const remainingEmptyOnRoute = activeRoute.stations.filter(s => !markedStations.has(s));
+                const remainingEmptyOnRoute = matchedPath.filter(s => !markedStations.has(s));
                 if (remainingEmptyOnRoute.length === 0) {
                   shortFillNote = 'Filled all remaining stations on this line';
                 } else {
@@ -1640,7 +1603,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         stationTransferPts,
         totalStations,
         totalWindows,
-        boardLayoutKey: detectBoardLayout(routes),
+        boardLayoutKey: detectedLayoutKey,
         solution,
         frames
       };
@@ -1902,17 +1865,39 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
       const activeRouteName = (frame.move && frame.move.route) ? frame.move.route : null;
 
-      // Group routes sharing each canonical undirected edge so parallel tracks render side-by-side!
+      // Group routes sharing each canonical undirected edge (respecting skipEdges & extraEdges)
       const edgeRoutes = new Map();
       const edgeKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+      const skipSet = new Set();
+      if (Array.isArray(layout.skipEdges)) {
+        layout.skipEdges.forEach(se => {
+          skipSet.add(`${se.route}||${edgeKey(se.from, se.to)}`);
+        });
+      }
+
+      const routeVisualEdges = new Map();
       replaySession.routes.forEach(r => {
+        const segs = [];
         for (let i = 0; i < r.stations.length - 1; i++) {
-          const k = edgeKey(r.stations[i], r.stations[i + 1]);
+          const sA = r.stations[i];
+          const sB = r.stations[i + 1];
+          const k = edgeKey(sA, sB);
+          if (skipSet.has(`${r.name}||${k}`)) continue;
+          segs.push([sA, sB]);
           if (!edgeRoutes.has(k)) edgeRoutes.set(k, []);
-          if (!edgeRoutes.get(k).includes(r.name)) {
-            edgeRoutes.get(k).push(r.name);
-          }
+          if (!edgeRoutes.get(k).includes(r.name)) edgeRoutes.get(k).push(r.name);
         }
+        if (Array.isArray(layout.extraEdges)) {
+          layout.extraEdges.forEach(ee => {
+            if (ee.route === r.name) {
+              const k = edgeKey(ee.from, ee.to);
+              segs.push([ee.from, ee.to]);
+              if (!edgeRoutes.has(k)) edgeRoutes.set(k, []);
+              if (!edgeRoutes.get(k).includes(r.name)) edgeRoutes.get(k).push(r.name);
+            }
+          });
+        }
+        routeVisualEdges.set(r.name, segs);
       });
 
       // Layer 1: Subway tracks (inactive routes first, active route on top)
@@ -1942,9 +1927,8 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         }
 
         // Station-to-station segments with automatic parallel offset on shared corridors
-        for (let i = 0; i < r.stations.length - 1; i++) {
-          const sA = r.stations[i];
-          const sB = r.stations[i + 1];
+        const segs = routeVisualEdges.get(r.name) || [];
+        for (const [sA, sB] of segs) {
           const k = edgeKey(sA, sB);
           const shared = edgeRoutes.get(k) || [r.name];
           const idx = shared.indexOf(r.name);
@@ -2069,8 +2053,11 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         const isTransferHere = !!transferInfo;
         const isTransferNow = (isTransferHere && transferInfo.turn === frame.turn);
 
-        const size = isHub ? 27 : 23;
-        const half = size / 2;
+        const tallSpec = layout.tallStations && layout.tallStations[sName];
+        const boxW = isHub ? 27 : 23;
+        const boxH = tallSpec ? Math.round((tallSpec.spanRows - 1) * layout.gridY + 34) : boxW;
+        const halfW = boxW / 2;
+        const halfH = boxH / 2;
         const radius = isHub ? 6 : 4.5;
 
         let fill = '#0f172a';
@@ -2122,15 +2109,15 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         // Animated glow halo for stations marked THIS turn
         if (isNew || isTransferNow) {
           const haloColor = isTransferNow ? '#c084fc' : '#34d399';
-          nodeParts.push(`<rect x="${x - half - 4}" y="${y - half - 4}" width="${size + 8}" height="${size + 8}" rx="${radius + 3}" fill="none" stroke="${haloColor}" stroke-width="2.4" class="svg-pulse-ring"/>`);
+          nodeParts.push(`<rect x="${x - halfW - 4}" y="${y - halfH - 4}" width="${boxW + 8}" height="${boxH + 8}" rx="${radius + 3}" fill="none" stroke="${haloColor}" stroke-width="2.4" class="svg-pulse-ring"/>`);
         }
 
         // Main station box
-        nodeParts.push(`<rect class="svg-station-rect" data-base-stroke="${stroke}" x="${x - half}" y="${y - half}" width="${size}" height="${size}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}"/>`);
+        nodeParts.push(`<rect class="svg-station-rect" data-base-stroke="${stroke}" x="${x - halfW}" y="${y - halfH}" width="${boxW}" height="${boxH}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}"/>`);
 
         // Shared terminus diagonal dashed detail on Osaka's S_YP (Suminoekoen)
         if (replaySession.boardLayoutKey === 'osaka' && sName === 'S_YP' && !isMarked) {
-          nodeParts.push(`<line x1="${x - half + 3}" y1="${y - half + 3}" x2="${x + half - 3}" y2="${y + half - 3}" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>`);
+          nodeParts.push(`<line x1="${x - halfW + 3}" y1="${y - halfH + 3}" x2="${x + halfW - 3}" y2="${y + halfH - 3}" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>`);
         }
 
         // Center mark: crisp vector X for marked stations, ★ for transfers, or hub degree when empty
@@ -2146,10 +2133,10 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
         // Colored hub pips along bottom rim showing EVERY line sharing this station!
         if (isHub) {
-          const pipSpacing = deg >= 5 ? 5.4 : 6.4;
-          const pipR = deg >= 5 ? 2.2 : 2.5;
+          const pipSpacing = deg >= 5 ? 5.2 : 6.4;
+          const pipR = deg >= 5 ? 2.1 : 2.5;
           const startPx = x - ((deg - 1) * pipSpacing) / 2;
-          const pipY = y + half + 0.5;
+          const pipY = y + halfH + 0.5;
           routesOnS.forEach((rt, pIdx) => {
             const px = (startPx + pIdx * pipSpacing).toFixed(1);
             nodeParts.push(`<circle cx="${px}" cy="${pipY}" r="${pipR}" fill="${rt.color}" stroke="#020617" stroke-width="0.9" pointer-events="none"/>`);
@@ -2160,8 +2147,18 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         stationsSvgParts.push(`<g class="svg-station-node" data-station="${escapeHtml(sName)}"><title>${escapeHtml(sName)} (${routeCodes} • ★ +${deg * 2} pts)</title>${nodeParts.join('')}</g>`);
       });
 
+      // Layer 4: Optional board annotations (loop arrows, branch labels)
+      const annotationsSvgParts = [];
+      if (Array.isArray(layout.annotations)) {
+        layout.annotations.forEach(ann => {
+          const anchor = ann.anchor || 'start';
+          annotationsSvgParts.push(`<text x="${ann.x}" y="${ann.y}" text-anchor="${anchor}" fill="${ann.color || '#94a3b8'}" font-size="${ann.size || 11}" font-weight="800" font-family="Inter, sans-serif"><title>${escapeHtml(ann.title || ann.text)}</title>${escapeHtml(ann.text)}</text>`);
+        });
+      }
+
+      const normalMaxH = (layout.height > layout.width) ? 'max-h-[36rem]' : 'max-h-[29rem]';
       const svgHtml = `
-        <svg id="replay-board-svg" viewBox="0 0 ${layout.width} ${layout.height}" class="w-full h-auto max-h-[29rem] select-none" xmlns="http://www.w3.org/2000/svg">
+        <svg id="replay-board-svg" viewBox="0 0 ${layout.width} ${layout.height}" class="w-full h-auto ${normalMaxH} select-none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <pattern id="metro-grid-dots" width="26" height="26" patternUnits="userSpaceOnUse">
               <circle cx="13" cy="13" r="0.8" fill="#1e293b" opacity="0.65"/>
@@ -2173,6 +2170,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
           ${tracksSvgParts.join('\n')}
           ${headersSvgParts.join('\n')}
           ${stationsSvgParts.join('\n')}
+          ${annotationsSvgParts.join('\n')}
         </svg>
       `;
 
@@ -2180,7 +2178,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       if (replayTheaterOpen) {
         const svgEl = document.getElementById('replay-board-svg');
         if (svgEl) {
-          svgEl.classList.remove('max-h-[29rem]');
+          svgEl.classList.remove('max-h-[29rem]', 'max-h-[36rem]');
           svgEl.classList.add('max-h-full');
         }
       }

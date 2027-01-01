@@ -22,24 +22,25 @@ struct Solution {
 struct StateKey {
     StationMask stations_marked;
     uint64_t packed_windows = 0;
+    uint64_t packed_branches = 0;
     int turn = 0;
 
     bool operator==(const StateKey& other) const {
         return turn == other.turn &&
                packed_windows == other.packed_windows &&
+               packed_branches == other.packed_branches &&
                stations_marked == other.stations_marked;
     }
 };
 
 struct StateKeyHash {
     std::size_t operator()(const StateKey& k) const {
-        // Hash combination of bitset and packed windows
         std::hash<std::string> str_hash;
         size_t h1 = std::hash<uint64_t>{}(k.packed_windows);
         size_t h2 = std::hash<int>{}(k.turn);
-        // Bitset hashing: hash its string or bytes
         size_t h3 = str_hash(k.stations_marked.to_string());
-        return h1 ^ (h2 << 1) ^ (h3 << 2);
+        size_t h4 = std::hash<uint64_t>{}(k.packed_branches);
+        return h1 ^ (h2 << 1) ^ (h3 << 2) ^ (h4 << 3);
     }
 };
 
@@ -137,11 +138,37 @@ private:
         k.turn = turn;
         // Pack first 16 routes windows used (4 bits each = 64 bits)
         uint64_t pw = 0;
+        uint64_t pb = 0;
         for (int i = 0; i < std::min((int)map.routes.size(), 16); ++i) {
             pw |= ((uint64_t)(state.windows_used[i] & 0xF) << (i * 4));
         }
+        for (int i = 0; i < std::min((int)map.routes.size(), 32); ++i) {
+            uint64_t bc = (uint64_t)((state.branch_choices[i] + 1) & 0x3);
+            pb |= (bc << (i * 2));
+        }
         k.packed_windows = pw;
+        k.packed_branches = pb;
         return k;
+    }
+
+    bool can_complete_path_without_windows(const BoardState& state, int route_id, const std::vector<int>& path, int turn) const {
+        int free_needed = 0;
+        for (int sid : path) {
+            if (!state.stations_marked.test(sid)) {
+                bool has_open_route = false;
+                for (const auto& other_r : map.routes) {
+                    if (other_r.id != route_id && other_r.mask.test(sid) &&
+                        state.windows_used[other_r.id] < other_r.max_windows) {
+                        has_open_route = true;
+                        break;
+                    }
+                }
+                if (!has_open_route) {
+                    free_needed++;
+                }
+            }
+        }
+        return free_needed <= remaining_free_cards[turn];
     }
 
 public:
@@ -152,33 +179,26 @@ public:
         // 1. Max remaining route bonuses (prune routes that can never be completed)
         for (const auto& r : map.routes) {
             if (!(state.completed_routes_mask & (1U << r.id))) {
-                // If route has no windows left, can it still be completed by other intersecting lines or free cards?
-                if (state.windows_used[r.id] >= r.max_windows) {
-                    int free_needed = 0;
-                    for (int sid : r.stations) {
-                        if (!state.stations_marked.test(sid)) {
-                            bool has_open_route = false;
-                            for (const auto& other_r : map.routes) {
-                                if (other_r.id != r.id && other_r.mask.test(sid) && 
-                                    state.windows_used[other_r.id] < other_r.max_windows) {
-                                    has_open_route = true;
-                                    break;
-                                }
-                            }
-                            if (!has_open_route) {
-                                free_needed++;
-                            }
+                bool is_gold = (turn_1based <= scenario.opponent_finish_turns[r.id]);
+                if (r.is_branching) {
+                    int chosen = state.branch_choices[r.id];
+                    int best_branch_bonus = 0;
+                    for (int b = 0; b < (int)r.branches.size(); ++b) {
+                        if (chosen >= 0 && b != chosen) continue;
+                        if (state.windows_used[r.id] >= r.max_windows &&
+                            !can_complete_path_without_windows(state, r.id, r.branches[b].stations, turn)) {
+                            continue;
                         }
+                        int bonus = is_gold ? r.branches[b].gold_bonus : r.branches[b].silver_bonus;
+                        if (bonus > best_branch_bonus) best_branch_bonus = bonus;
                     }
-                    if (free_needed > remaining_free_cards[turn]) {
+                    ub += best_branch_bonus;
+                } else {
+                    if (state.windows_used[r.id] >= r.max_windows &&
+                        !can_complete_path_without_windows(state, r.id, r.stations, turn)) {
                         continue; // Route cannot be completed even with all remaining Free cards!
                     }
-                }
-
-                if (turn_1based <= scenario.opponent_finish_turns[r.id]) {
-                    ub += r.gold_bonus;
-                } else {
-                    ub += r.silver_bonus;
+                    ub += is_gold ? r.gold_bonus : r.silver_bonus;
                 }
             }
         }
@@ -204,6 +224,117 @@ public:
         return ub;
     }
 
+    void append_moves_for_path(const BoardState& state, int route_id, const std::vector<int>& path,
+                               const Card& card, bool future_transfers_exist, std::vector<Move>& out) const {
+        if (card.type == CardType::TRANSFER) {
+            int first_empty = -1;
+            for (int sid : path) {
+                if (!state.stations_marked.test(sid)) {
+                    first_empty = sid;
+                    break;
+                }
+            }
+            Move m;
+            m.route_idx = route_id;
+            if (first_empty != -1) {
+                m.is_transfer = true;
+                m.transfer_station = first_empty;
+                m.transfer_points = map.station_transfer_pts[first_empty];
+                m.marked_stations = {first_empty};
+            }
+            out.push_back(m);
+        }
+        else if (card.type == CardType::NUMBER) {
+            size_t first_empty_idx = path.size();
+            for (size_t i = 0; i < path.size(); ++i) {
+                if (!state.stations_marked.test(path[i])) {
+                    first_empty_idx = i;
+                    break;
+                }
+            }
+
+            if (first_empty_idx == path.size()) {
+                Move m;
+                m.route_idx = route_id;
+                out.push_back(m);
+            } else {
+                std::vector<int> candidates;
+                for (size_t i = first_empty_idx; i < path.size() && (int)candidates.size() < card.value; ++i) {
+                    if (state.stations_marked.test(path[i])) {
+                        break;
+                    }
+                    candidates.push_back(path[i]);
+                }
+
+                Move full_m;
+                full_m.route_idx = route_id;
+                full_m.marked_stations = candidates;
+                out.push_back(full_m);
+
+                if (scenario.settings.allow_short_use && future_transfers_exist && candidates.size() > 1) {
+                    for (size_t len = 1; len < candidates.size(); ++len) {
+                        int next_station = candidates[len];
+                        if (map.station_degrees[next_station] >= 2) {
+                            Move underfill_m;
+                            underfill_m.route_idx = route_id;
+                            underfill_m.marked_stations.assign(candidates.begin(), candidates.begin() + len);
+                            out.push_back(underfill_m);
+                        }
+                    }
+                }
+            }
+        }
+        else if (card.type == CardType::SKIP) {
+            std::vector<int> candidates;
+            for (size_t i = 0; i < path.size() && (int)candidates.size() < card.value; ++i) {
+                if (!state.stations_marked.test(path[i])) {
+                    candidates.push_back(path[i]);
+                }
+            }
+
+            if (candidates.empty()) {
+                Move m;
+                m.route_idx = route_id;
+                out.push_back(m);
+            } else {
+                Move full_m;
+                full_m.route_idx = route_id;
+                full_m.marked_stations = candidates;
+                out.push_back(full_m);
+
+                if (scenario.settings.allow_short_use && future_transfers_exist && candidates.size() > 1) {
+                    for (size_t len = 1; len < candidates.size(); ++len) {
+                        int next_station = candidates[len];
+                        if (map.station_degrees[next_station] >= 2) {
+                            Move underfill_m;
+                            underfill_m.route_idx = route_id;
+                            underfill_m.marked_stations.assign(candidates.begin(), candidates.begin() + len);
+                            out.push_back(underfill_m);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static bool is_duplicate_move(const std::vector<Move>& existing, size_t start_idx, const Move& cand) {
+        std::vector<int> cand_sorted = cand.marked_stations;
+        std::sort(cand_sorted.begin(), cand_sorted.end());
+        for (size_t i = start_idx; i < existing.size(); ++i) {
+            const Move& e = existing[i];
+            if (e.is_transfer != cand.is_transfer ||
+                e.transfer_station != cand.transfer_station ||
+                e.branch_choice != cand.branch_choice ||
+                e.marked_stations.size() != cand.marked_stations.size()) {
+                continue;
+            }
+            std::vector<int> e_sorted = e.marked_stations;
+            std::sort(e_sorted.begin(), e_sorted.end());
+            if (e_sorted == cand_sorted) return true;
+        }
+        return false;
+    }
+
     std::vector<Move> generate_moves(const BoardState& state, int turn) {
         std::vector<Move> moves;
         const Card& card = scenario.turns[turn];
@@ -214,12 +345,18 @@ public:
             bool found_incomplete = false;
             for (int s = 0; s < map.total_stations; ++s) {
                 if (!state.stations_marked.test(s)) {
-                    // Check if it belongs to an incomplete route
                     bool in_incomplete_route = false;
                     for (const auto& r : map.routes) {
-                        if (!(state.completed_routes_mask & (1U << r.id)) && r.mask.test(s)) {
-                            in_incomplete_route = true;
-                            break;
+                        if (!(state.completed_routes_mask & (1U << r.id))) {
+                            if (r.is_branching && state.branch_choices[r.id] >= 0) {
+                                if (r.branches[state.branch_choices[r.id]].mask.test(s)) {
+                                    in_incomplete_route = true;
+                                    break;
+                                }
+                            } else if (r.mask.test(s)) {
+                                in_incomplete_route = true;
+                                break;
+                            }
                         }
                     }
                     if (in_incomplete_route) {
@@ -231,7 +368,6 @@ public:
                     }
                 }
             }
-            // If no empty stations on incomplete routes, allow any empty station
             if (!found_incomplete) {
                 for (int s = 0; s < map.total_stations; ++s) {
                     if (!state.stations_marked.test(s)) {
@@ -251,102 +387,43 @@ public:
                 continue;
             }
 
-            if (card.type == CardType::TRANSFER) {
-                // Find first empty station from Start Point
-                int first_empty = -1;
-                for (int sid : r.stations) {
-                    if (!state.stations_marked.test(sid)) {
-                        first_empty = sid;
-                        break;
-                    }
-                }
-                Move m;
-                m.route_idx = r.id;
-                if (first_empty != -1) {
-                    m.is_transfer = true;
-                    m.transfer_station = first_empty;
-                    m.transfer_points = map.station_transfer_pts[first_empty];
-                    m.marked_stations = {first_empty};
-                }
-                // (If route is already full, burns window with 0 marks/points)
-                moves.push_back(m);
-            }
-            else if (card.type == CardType::NUMBER) {
-                // Find first empty station
-                size_t first_empty_idx = r.stations.size();
-                for (size_t i = 0; i < r.stations.size(); ++i) {
-                    if (!state.stations_marked.test(r.stations[i])) {
-                        first_empty_idx = i;
-                        break;
-                    }
-                }
-
-                if (first_empty_idx == r.stations.size()) {
-                    // Fully marked route, burn window
-                    Move m;
-                    m.route_idx = r.id;
-                    moves.push_back(m);
-                } else {
-                    // Consecutive empty stations up to card.value, stop on marked or end
-                    std::vector<int> candidates;
-                    for (size_t i = first_empty_idx; i < r.stations.size() && (int)candidates.size() < card.value; ++i) {
-                        if (state.stations_marked.test(r.stations[i])) {
-                            break; // Stop! Hit an already marked station
-                        }
-                        candidates.push_back(r.stations[i]);
-                    }
-
-                    // 1. Full fill move
-                    Move full_m;
-                    full_m.route_idx = r.id;
-                    full_m.marked_stations = candidates;
-                    moves.push_back(full_m);
-
-                    // 2. If short uses allowed & future transfers exist, optionally stop right before a transfer hub (degree >= 2)
-                    if (scenario.settings.allow_short_use && future_transfers_exist && candidates.size() > 1) {
-                        for (size_t len = 1; len < candidates.size(); ++len) {
-                            int next_station = candidates[len];
-                            if (map.station_degrees[next_station] >= 2) {
-                                Move underfill_m;
-                                underfill_m.route_idx = r.id;
-                                underfill_m.marked_stations.assign(candidates.begin(), candidates.begin() + len);
-                                moves.push_back(underfill_m);
+            if (r.is_branching) {
+                int chosen = state.branch_choices[r.id];
+                size_t route_start = moves.size();
+                for (int b = 0; b < (int)r.branches.size(); ++b) {
+                    if (chosen >= 0 && b != chosen) continue;
+                    std::vector<Move> branch_moves;
+                    append_moves_for_path(state, r.id, r.branches[b].stations, card, future_transfers_exist, branch_moves);
+                    for (auto& m : branch_moves) {
+                        if (chosen >= 0) {
+                            m.branch_choice = chosen;
+                        } else {
+                            bool enters_branch = false;
+                            for (int sid : m.marked_stations) {
+                                if (r.branches[b].exclusive_mask.test(sid)) {
+                                    enters_branch = true;
+                                    break;
+                                }
                             }
+                            m.branch_choice = enters_branch ? b : -1;
+                        }
+                        if (!is_duplicate_move(moves, route_start, m)) {
+                            moves.push_back(std::move(m));
                         }
                     }
                 }
-            }
-            else if (card.type == CardType::SKIP) {
-                // Find up to card.value empty stations skipping marked ones
-                std::vector<int> candidates;
-                for (size_t i = 0; i < r.stations.size() && (int)candidates.size() < card.value; ++i) {
-                    if (!state.stations_marked.test(r.stations[i])) {
-                        candidates.push_back(r.stations[i]);
+            } else if (r.is_loop && !r.reverse_stations.empty()) {
+                size_t route_start = moves.size();
+                append_moves_for_path(state, r.id, r.stations, card, future_transfers_exist, moves);
+                std::vector<Move> rev_moves;
+                append_moves_for_path(state, r.id, r.reverse_stations, card, future_transfers_exist, rev_moves);
+                for (auto& m : rev_moves) {
+                    if (!is_duplicate_move(moves, route_start, m)) {
+                        moves.push_back(std::move(m));
                     }
                 }
-
-                if (candidates.empty()) {
-                    Move m;
-                    m.route_idx = r.id;
-                    moves.push_back(m);
-                } else {
-                    Move full_m;
-                    full_m.route_idx = r.id;
-                    full_m.marked_stations = candidates;
-                    moves.push_back(full_m);
-
-                    if (scenario.settings.allow_short_use && future_transfers_exist && candidates.size() > 1) {
-                        for (size_t len = 1; len < candidates.size(); ++len) {
-                            int next_station = candidates[len];
-                            if (map.station_degrees[next_station] >= 2) {
-                                Move underfill_m;
-                                underfill_m.route_idx = r.id;
-                                underfill_m.marked_stations.assign(candidates.begin(), candidates.begin() + len);
-                                moves.push_back(underfill_m);
-                            }
-                        }
-                    }
-                }
+            } else {
+                append_moves_for_path(state, r.id, r.stations, card, future_transfers_exist, moves);
             }
         }
 
@@ -360,6 +437,9 @@ private:
 
         if (move.route_idx != -1) {
             next.windows_used[move.route_idx]++;
+            if (move.branch_choice >= 0) {
+                next.branch_choices[move.route_idx] = (int8_t)move.branch_choice;
+            }
         }
 
         for (int sid : move.marked_stations) {
@@ -373,9 +453,32 @@ private:
         // Check completion across all routes
         for (const auto& r : map.routes) {
             if (!(next.completed_routes_mask & (1U << r.id))) {
-                if ((next.stations_marked & r.mask) == r.mask) {
+                bool is_gold = (turn_1based <= scenario.opponent_finish_turns[r.id]);
+                if (r.is_branching) {
+                    int chosen = next.branch_choices[r.id];
+                    int best_b = -1;
+                    int best_bonus = -1;
+                    for (int b = 0; b < (int)r.branches.size(); ++b) {
+                        if (chosen >= 0 && b != chosen) continue;
+                        if ((next.stations_marked & r.branches[b].mask) == r.branches[b].mask) {
+                            int bonus = is_gold ? r.branches[b].gold_bonus : r.branches[b].silver_bonus;
+                            if (bonus > best_bonus) {
+                                best_bonus = bonus;
+                                best_b = b;
+                            }
+                        }
+                    }
+                    if (best_b >= 0) {
+                        next.completed_routes_mask |= (1U << r.id);
+                        next.branch_choices[r.id] = (int8_t)best_b;
+                        next.route_score += best_bonus;
+
+                        move.completed_routes.push_back(r.id);
+                        move.completion_bonuses.push_back(best_bonus);
+                        move.is_gold_bonus.push_back(is_gold);
+                    }
+                } else if ((next.stations_marked & r.mask) == r.mask) {
                     next.completed_routes_mask |= (1U << r.id);
-                    bool is_gold = (turn_1based <= scenario.opponent_finish_turns[r.id]);
                     int bonus = is_gold ? r.gold_bonus : r.silver_bonus;
                     next.route_score += bonus;
 

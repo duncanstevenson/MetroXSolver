@@ -19,10 +19,11 @@ The project maintains **two feature-parity engines**:
 | `src/solver.hpp` | `MetroXSolver` (Beam Search warm-start + DFBnB + transposition table + Free-card-aware dead-route UB pruning + `max_states` budget + deck validation guard). `compute_upper_bound` and `generate_moves` are public for tests. |
 | `src/main.cpp` | CLI entry point supporting `--json`, `--strict` / `--allow-short-use`, `--max-states <N>` (`--budget`, `-b`), and `--no-deck-validation` / `--validate-deck`. |
 | `ui/metrox_engine.js` | Pure JS engine (`TRANSIT_DECK_COUNTS`, `validateTurnSequence`, `parseScenario`, `parseCardToken`, `cardToString`, `MetroXSolver`, `solveMetroX`, `getEmptyStationsPenalty`). |
-| `ui/index.html` | Tailwind-styled Web Studio UI with official map presets, raw map editor, turn builder with live per-card remaining deck counts, cumulative card usage counts, inline validation feedback, per-turn-chip searchable opponent win picker, solver settings, `.txt` import/export (button & drag-and-drop), and client-side solve with `/api/solve` fallback. |
+| `ui/metrox_maps.js` | Zero-dependency UMD/browser/CommonJS catalog of `MAP_PRESETS` and interactive SVG `BOARD_LAYOUTS` for all 8 official OKAZU maps (Tokyo, Osaka, Sendai, Hakata, Nagoya, Sapporo, Kobe, Kyoto) plus Sample. |
+| `ui/index.html` | Tailwind-styled Web Studio UI with all 8 official map presets, raw map editor, turn builder with live per-card remaining deck counts, cumulative card usage counts, inline validation feedback, per-turn-chip searchable opponent win picker, solver settings, `.txt` import/export, interactive Play-by-Play Replay (SVG original board + line tracks + theater mode), and client-side solve with `/api/solve` fallback. |
 | `index.html` | Root redirect to `ui/index.html` for GitHub Pages deployment. |
 | `server.py` | Optional local Python HTTP server serving `ui/` on `http://localhost:8000` with `POST /api/solve` delegating to `metrox_solver.exe --json`. |
-| `scenarios/` | Built-in scenarios (`tokyo.txt`, `osaka.txt`, `sample_game.txt`, `test_timing.txt`). |
+| `scenarios/` | Built-in scenarios (`tokyo.txt`, `osaka.txt`, `sendai.txt`, `hakata.txt`, `nagoya.txt`, `sapporo.txt`, `kobe.txt`, `kyoto.txt`, `sample_game.txt`, `test_timing.txt`). |
 | `tests/test_cpp.cpp` | C++ unit & integration test suite (zero external dependencies). |
 | `tests/test.js` | Matching JavaScript test suite (Node.js & browser compatible). |
 | `tests/test_js.html` | Browser/headless runner for `tests/test.js`. |
@@ -44,6 +45,9 @@ The project maintains **two feature-parity engines**:
 - **Empty Station Penalty Table:** Currently follows the Gamewright English rulebook table (`0–4 → 0`, `5 → -1`, `6 → -2`, `7 → -3`, `8–9 → -4`, …, `18–19 → -9`, `20+ → -10`).
 - **Route Completion Timing:** Opponent finish turns are 1-indexed; completing on or before an opponent's turn (including ties) awards Gold, otherwise Silver.
 - **Dead-Route Upper-Bound Pruning:** When a route has 0 windows remaining, `compute_upper_bound` / `computeUpperBound` counts unmarked stations unreachable by any open intersecting line and only prunes the route bonus if that count exceeds `remaining_free_cards[turn]`.
+- **Expansion Map Route Mechanics (C++ & JS Parity):**
+  - **Bidirectional Loops (`| LOOP`):** Used by Sapporo `Streetcar (SC)` and Nagoya `Meijo (M)`. Each card played on a loop route may expand either clockwise or counterclockwise from its start station.
+  - **Exclusive Branching (`| BRANCH a:G/S:... ; b:G/S:...`):** Used by Sendai `Tohoku (TH)`. Players may commit to at most one branch past the fork and earn only that branch's Gold/Silver bonus.
 - **Search Settings:** `allow_short_use` defaults to `true` (allows voluntary underfilling before transfer hubs when future transfers exist); `max_states` defaults to `250000` (`0` = unlimited search).
 
 ## Build & Verification Commands

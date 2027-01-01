@@ -62,12 +62,22 @@ inline Scenario parse_scenario_stream(std::istream& is) {
     std::map<std::string, int> route_name_to_idx;
     std::map<std::string, int> opp_finish_map;
 
+    struct RawBranch {
+        std::string label;
+        int gold = 0;
+        int silver = 0;
+        std::vector<std::string> station_names;
+    };
+
     struct RawRoute {
         std::string name;
         int windows;
         int gold;
         int silver;
         std::vector<std::string> station_names;
+        bool is_loop = false;
+        bool is_branching = false;
+        std::vector<RawBranch> branches;
     };
     std::vector<RawRoute> raw_routes;
 
@@ -96,6 +106,45 @@ inline Scenario parse_scenario_stream(std::istream& is) {
                 std::string st_name;
                 while (station_stream >> st_name) {
                     rr.station_names.push_back(st_name);
+                }
+
+                // Optional 6th field: LOOP or BRANCH a:5/3:S1 S2 ; b:3/2:S3 S4
+                if (parts.size() >= 6 && !parts[5].empty()) {
+                    std::string mod = trim(parts[5]);
+                    std::string mod_upper = mod;
+                    for (auto& c : mod_upper) c = toupper(c);
+
+                    if (mod_upper == "LOOP" || mod_upper == "BIDIRECTIONAL") {
+                        rr.is_loop = true;
+                    } else if (mod_upper.rfind("BRANCH", 0) == 0) {
+                        std::string rest = trim(mod.substr(6));
+                        auto branch_specs = split(rest, ';');
+                        for (const auto& bspec : branch_specs) {
+                            if (bspec.empty()) continue;
+                            auto bparts = split(bspec, ':');
+                            if (bparts.size() >= 3) {
+                                RawBranch rb;
+                                rb.label = bparts[0];
+                                auto gs = split(bparts[1], '/');
+                                if (gs.size() >= 2) {
+                                    rb.gold = std::stoi(gs[0]);
+                                    rb.silver = std::stoi(gs[1]);
+                                } else {
+                                    rb.gold = rr.gold;
+                                    rb.silver = rr.silver;
+                                }
+                                std::istringstream bss(bparts[2]);
+                                std::string bst;
+                                while (bss >> bst) {
+                                    rb.station_names.push_back(bst);
+                                }
+                                rr.branches.push_back(rb);
+                            }
+                        }
+                        if (!rr.branches.empty()) {
+                            rr.is_branching = true;
+                        }
+                    }
                 }
                 raw_routes.push_back(rr);
             }
@@ -136,14 +185,18 @@ inline Scenario parse_scenario_stream(std::istream& is) {
         }
     }
 
-    // Build unique stations
+    // Build unique stations (include trunk + all branch stations)
+    auto ensure_station = [&](const std::string& sname) {
+        if (station_name_to_id.find(sname) == station_name_to_id.end()) {
+            int new_id = (int)scenario.map.station_names.size();
+            station_name_to_id[sname] = new_id;
+            scenario.map.station_names.push_back(sname);
+        }
+    };
     for (const auto& rr : raw_routes) {
-        for (const auto& sname : rr.station_names) {
-            if (station_name_to_id.find(sname) == station_name_to_id.end()) {
-                int new_id = (int)scenario.map.station_names.size();
-                station_name_to_id[sname] = new_id;
-                scenario.map.station_names.push_back(sname);
-            }
+        for (const auto& sname : rr.station_names) ensure_station(sname);
+        for (const auto& br : rr.branches) {
+            for (const auto& sname : br.station_names) ensure_station(sname);
         }
     }
     scenario.map.total_stations = (int)scenario.map.station_names.size();
@@ -158,13 +211,59 @@ inline Scenario parse_scenario_stream(std::istream& is) {
         route.max_windows = rr.windows;
         route.gold_bonus = rr.gold;
         route.silver_bonus = rr.silver;
+        route.is_loop = rr.is_loop;
+        route.is_branching = rr.is_branching;
 
+        StationMask trunk_mask;
+        std::vector<int> trunk_ids;
         for (const auto& sname : rr.station_names) {
             int sid = station_name_to_id[sname];
-            route.stations.push_back(sid);
-            route.mask.set(sid);
-            scenario.map.station_degrees[sid]++;
+            trunk_ids.push_back(sid);
+            trunk_mask.set(sid);
+            if (!route.mask.test(sid)) {
+                route.stations.push_back(sid);
+                route.mask.set(sid);
+                scenario.map.station_degrees[sid]++;
+            }
         }
+
+        if (route.is_loop && route.stations.size() >= 2) {
+            route.reverse_stations.push_back(route.stations[0]);
+            for (int k = (int)route.stations.size() - 1; k >= 1; --k) {
+                route.reverse_stations.push_back(route.stations[k]);
+            }
+        }
+
+        if (route.is_branching) {
+            int max_g = 0, max_s = 0;
+            for (const auto& br : rr.branches) {
+                RouteBranch rb;
+                rb.label = br.label;
+                rb.gold_bonus = br.gold;
+                rb.silver_bonus = br.silver;
+                rb.stations = trunk_ids;
+                rb.mask = trunk_mask;
+                for (const auto& sname : br.station_names) {
+                    int sid = station_name_to_id[sname];
+                    rb.stations.push_back(sid);
+                    rb.mask.set(sid);
+                    if (!trunk_mask.test(sid)) {
+                        rb.exclusive_mask.set(sid);
+                    }
+                    if (!route.mask.test(sid)) {
+                        route.stations.push_back(sid);
+                        route.mask.set(sid);
+                        scenario.map.station_degrees[sid]++;
+                    }
+                }
+                max_g = std::max(max_g, rb.gold_bonus);
+                max_s = std::max(max_s, rb.silver_bonus);
+                route.branches.push_back(rb);
+            }
+            if (max_g > 0) route.gold_bonus = max_g;
+            if (max_s > 0) route.silver_bonus = max_s;
+        }
+
         route_name_to_idx[route.name] = (int)i;
         scenario.map.routes.push_back(route);
     }

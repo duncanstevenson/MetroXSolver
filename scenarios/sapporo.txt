@@ -1,0 +1,30 @@
+# ===================================================================
+# METRO X - SAPPORO MAP (Official OKAZU Brand Extension Map)
+# 10 Lines | 22 Train Car Windows | 75 Unique Stations
+# Note: Streetcar (SC) is a bidirectional closed loop (| LOOP): each card
+# may expand clockwise or counterclockwise from SC1 (closing edge SC14 -> SC1).
+# ===================================================================
+
+[MAP]
+# Format: RouteName | Windows | GoldBonus | SilverBonus | StationIDs (Start -> End) [| LOOP or BRANCH ...]
+Line S (S)       | 2 | 4 | 2 | S1 S2 S3 S4 S5 S6 S7 S_GS S_SAPPORO
+Gakuen-Toshi (G) | 2 | 4 | 2 | G1 G2 G3 G4 G5 G6 G7 S_GS S_SAPPORO
+Namboku (N)      | 2 | 4 | 2 | N1 N2 N3 S_SAPPORO S_ODORI S_NSC1 S_NSC2 S_NSC3 N9 N10
+Toho (H)         | 2 | 4 | 2 | H1 H2 H3 S_SAPPORO S_ODORI H6 H7 H8 H9
+Muroran (M)      | 2 | 4 | 2 | S_AM M2 M3 M4 M5 M6 M7 S_CM2 S_CM1
+Line A (A)       | 2 | 3 | 2 | S_AM A2 A3 A4 A5 S_AC2 S_AC1 S_SAPPORO
+Tozai (T)        | 3 | 5 | 3 | T1 T2 T3 T4 S_TSC1 S_TSC2 S_ODORI T8 T9 T10 T11 T12 S_TC
+Streetcar (SC)   | 3 | 5 | 3 | SC1 SC2 SC3 SC4 SC5 S_TSC1 S_TSC2 S_ODORI S_NSC1 S_NSC2 S_NSC3 SC12 SC13 SC14 | LOOP
+Airport (AP)     | 1 | 2 | 1 | AP1 S_APC
+Chitose (C)      | 3 | 5 | 3 | S_CM1 S_CM2 S_APC C4 C5 C6 C7 C8 S_TC C10 S_AC2 S_AC1 S_SAPPORO
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: true
+
+[OPPONENTS]
+# Enter turn numbers when opponents complete routes (e.g. Namboku (N) : 8)
+
+[TURNS]
+# Enter transit cards sequence here
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3

@@ -501,6 +501,75 @@ bool test_deck_validation_solver_enforcement_and_opt_out() {
     return true;
 }
 
+// Test 16: Bidirectional loop route expands from either end per card
+bool test_bidirectional_loop_route() {
+    // S3 is blocked by CrossLine; linear route would need 3 cards to fill [S1,S2] and [S4,S5],
+    // while a bidirectional LOOP fills [S1,S2] clockwise and [S5,S4] counterclockwise in 2 cards!
+    std::string text =
+        "[MAP]\n"
+        "CrossLine | 1 | 2 | 1 | S3\n"
+        "LoopLine  | 2 | 8 | 4 | S1 S2 S3 S4 S5 | LOOP\n"
+        "\n"
+        "[SETTINGS]\n"
+        "validate_deck: false\n"
+        "\n"
+        "[TURNS]\n"
+        "2 2 2\n";
+
+    Scenario sc = parse_scenario_string(text);
+    ASSERT_TRUE(sc.map.routes[1].is_loop);
+    ASSERT_EQ((int)sc.map.routes[1].reverse_stations.size(), 5);
+    ASSERT_EQ(sc.map.routes[1].reverse_stations[0], sc.map.routes[1].stations[0]); // starts at S1
+    ASSERT_EQ(sc.map.routes[1].reverse_stations[1], sc.map.routes[1].stations[4]); // then S5
+
+    MetroXSolver solver(sc);
+    Solution sol = solver.solve(false);
+    // CrossLine (+2) + LoopLine (+8) + 0 empty penalty = 10 pts
+    ASSERT_EQ(sol.total_score, 10);
+    ASSERT_EQ(sol.route_score, 10);
+    ASSERT_EQ(sol.empty_stations, 0);
+    return true;
+}
+
+// Test 17: Mutually-exclusive branching route (choose branch a OR b, never both)
+bool test_exclusive_branching_route() {
+    // Trunk has 2 stops (S1 S2); branch a has 3 stops (A1 A2 A3, 6/3); branch b has 1 stop (B1, 3/2).
+    // With only a single '3' card, only branch b (S1 S2 B1) can be completed (+3 pts).
+    std::string short_text =
+        "[MAP]\n"
+        "ForkLine | 1 | 6 | 3 | S1 S2 | BRANCH a:6/3:A1 A2 A3 ; b:3/2:B1\n"
+        "\n"
+        "[TURNS]\n"
+        "3\n";
+
+    Scenario sc_short = parse_scenario_string(short_text);
+    ASSERT_TRUE(sc_short.map.routes[0].is_branching);
+    ASSERT_EQ((int)sc_short.map.routes[0].branches.size(), 2);
+    ASSERT_EQ(sc_short.map.total_stations, 6); // S1 S2 A1 A2 A3 B1
+
+    MetroXSolver solver_short(sc_short);
+    Solution sol_short = solver_short.solve(false);
+    // Branch b completes (+3), leaving A1, A2, A3 empty (3 empty -> 0 penalty) = 3 pts
+    ASSERT_EQ(sol_short.route_score, 3);
+    ASSERT_EQ(sol_short.total_score, 3);
+
+    // With two cards ('5' and '2'), committing to branch a scores +6 and CANNOT also score branch b!
+    std::string full_text =
+        "[MAP]\n"
+        "ForkLine | 2 | 6 | 3 | S1 S2 | BRANCH a:6/3:A1 A2 A3 ; b:3/2:B1\n"
+        "\n"
+        "[TURNS]\n"
+        "5 2\n";
+
+    Scenario sc_full = parse_scenario_string(full_text);
+    MetroXSolver solver_full(sc_full);
+    Solution sol_full = solver_full.solve(false);
+    // Must score ONLY branch a (+6), never branch a + b (+9)
+    ASSERT_EQ(sol_full.route_score, 6);
+    ASSERT_EQ(sol_full.total_score, 6);
+    return true;
+}
+
 int main() {
     std::cout << "========================================\n";
     std::cout << "       METRO X C++ TEST SUITE           \n";
@@ -521,6 +590,8 @@ int main() {
     RUN_TEST(test_deck_validation_valid_and_reshuffle);
     RUN_TEST(test_deck_validation_invalid_sequences);
     RUN_TEST(test_deck_validation_solver_enforcement_and_opt_out);
+    RUN_TEST(test_bidirectional_loop_route);
+    RUN_TEST(test_exclusive_branching_route);
 
     std::cout << "========================================\n";
     std::cout << "Tests Passed: " << g_tests_passed << " / " << g_tests_run << "\n";

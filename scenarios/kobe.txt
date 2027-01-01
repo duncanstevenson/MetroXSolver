@@ -1,0 +1,30 @@
+# ===================================================================
+# METRO X - KOBE MAP (Official OKAZU Brand Expansion Map)
+# 12 Lines | 24 Train Car Windows | 79 Unique Stations
+# ===================================================================
+
+[MAP]
+# Format: RouteName | Windows | GoldBonus | SilverBonus | StationIDs (Start -> End)
+JR Kobe (A)               | 3 | 5 | 3 | S_ASY1 S_ASY2 S_ASY3 S_ASY4 S_ASY5 S_ASY6 A7 S_ASK A9 S_AQHSK S_AHS S_ASQHSP A13 A14 A15 S_AR A17
+Sanyo (SY)                | 2 | 3 | 2 | S_ASY1 S_ASY2 S_ASY3 S_ASY4 S_ASY5 S_ASY6 SY7 S_SYS S_SYHS
+Seishin-Yamate (S)        | 3 | 6 | 4 | S1 S2 S3 S4 S_SYS S_ASK S_SHS S8 S_KAKSS S10 S11 S_ASQHSP S13 S_SKS
+Shintetsu Ao (KA)         | 2 | 3 | 2 | KA1 KA2 KA3 KA4 KA5 S_KAKS1 S_KAKS2 S_KAKS3 S_KAKSS S_KAKSHSQ
+Shintetsu Koen-toshi (KK) | 1 | 2 | 1 | S_KKKS1 S_KKKS2 KK3 KK4
+Shintetsu Sanda (KS)      | 3 | 4 | 2 | S_KKKS1 S_KKKS2 KS3 KS4 KS5 KS6 S_SKS KS8 KS9 S_KAKS1 S_KAKS2 S_KAKS3 S_KAKSS S_KAKSHSQ
+Hankyu Koyo (QK)          | 1 | 2 | 1 | QK1 QK2 S_QQK
+Hankyu Kobe (Q)           | 2 | 3 | 2 | S_QQK Q2 Q3 Q4 Q5 S_ASQHSP Q7 S_AQHSK S_KAKSHSQ
+Hanshin (HS)              | 2 | 5 | 3 | HS1 S_HSR HS3 HS4 HS5 HS6 S_ASQHSP S_AHS S_AQHSK S_KAKSHSQ S_SHS S_SYHS
+Rokko Liner (R)           | 1 | 2 | 1 | R1 R2 R3 S_HSR S_AR
+Port Liner (P)            | 2 | 3 | 2 | P1 P2 P3 P4 P5 P6 S_ASQHSP
+Kaigan (K)                | 2 | 3 | 2 | K1 K2 S_AQHSK K4 K5 K6 K7 S_ASK
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: true
+
+[OPPONENTS]
+# Enter turn numbers when opponents complete routes (e.g. Seishin-Yamate (S) : 10)
+
+[TURNS]
+# Enter transit cards sequence here
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3

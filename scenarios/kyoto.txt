@@ -1,0 +1,33 @@
+# ===================================================================
+# METRO X - KYOTO MAP (Official OKAZU Brand Extension Map)
+# 15 Lines | 27 Train Car Windows | 88 Unique Stations
+# ===================================================================
+
+[MAP]
+# Format: RouteName | Windows | GoldBonus | SilverBonus | StationIDs (Start -> End)
+Sagano (E)              | 2 | 4 | 2 | S_EST1 S_EST2 S_EST3 S_ESTFA S_EFB E6 E7 S_ET E9 E10 S_KYOTO
+Sagano Torokko (ST)     | 1 | 2 | 1 | S_EST1 S_EST2 S_EST3 S_ESTFA
+Keifuku Kitano (FB)     | 1 | 3 | 2 | FB1 FB2 FB3 FB4 S_EFB S_FBFA
+Eizan Kurama (EK)       | 2 | 4 | 2 | EK1 EK2 EK3 EK4 EK5 S_EKEL1 S_EKEL2 S_EKELKH
+Eizan Main (EL)         | 1 | 2 | 1 | EL1 EL2 S_EKEL1 S_EKEL2 S_EKELKH
+Karasuma (K)            | 3 | 5 | 3 | K1 K2 K3 K4 K5 S_KT S_KHK K8 S_KYOTO K10 K11 S_KKB
+Keifuku Arashiyama (FA) | 2 | 3 | 2 | FA1 S_ESTFA S_FBFA FA4 FA5 S_FAT S_FAHK1 S_FAHK2
+Tozai (T)               | 3 | 6 | 4 | S_FAT T2 S_ET T4 S_KT T6 S_KHT T8 T9 S_AT T11 T12 T13 S_TKUD
+Hankyu Arashiyama (HA)  | 1 | 2 | 1 | HA1 HA2 HA3 S_HAHK
+JR Kyoto (A)            | 2 | 3 | 2 | S_AHK A2 A3 A4 A5 S_KYOTO S_AT
+Hankyu Kyoto (HK)       | 2 | 4 | 2 | S_AHK HK2 HK3 HK4 S_HAHK HK6 S_FAHK1 S_FAHK2 S_KHK S_KHHK
+Keihan Main (KH)        | 2 | 6 | 4 | KH1 KH2 S_KHKU S_KHKB1 S_KHKB2 KH6 S_KHD2 S_KHD1 KH9 S_KHHK S_KHT S_EKELKH
+Keihan Uji (KU)         | 1 | 3 | 2 | S_KHKU KU2 KU3 S_TKUD S_KUD1 S_KUD2 S_KUD3
+Kintetsu Kyoto (KB)     | 2 | 3 | 2 | S_KBD KB2 S_KHKB1 S_KHKB2 S_KKB KB6 KB7 S_KYOTO
+JR Nara (D)             | 2 | 3 | 2 | S_KBD S_KUD3 S_KUD2 S_KUD1 S_TKUD D6 D7 S_KHD2 S_KHD1 S_KYOTO
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: true
+
+[OPPONENTS]
+# Enter turn numbers when opponents complete routes (e.g. Tozai (T) : 10)
+
+[TURNS]
+# Enter transit cards sequence here
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3

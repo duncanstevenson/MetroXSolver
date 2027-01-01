@@ -1,0 +1,29 @@
+# ===================================================================
+# METRO X - HAKATA MAP (Official OKAZU Brand Extension Map)
+# 11 Lines | 23 Train Car Windows | 79 Unique Stations
+# ===================================================================
+
+[MAP]
+# Format: RouteName | Windows | GoldBonus | SilverBonus | StationIDs (Start -> End)
+Kuko (K)             | 3 | 4 | 2 | S_KJK K2 K3 K4 K5 K6 S_KTN S_KH K9 S_KJAM K11 K12
+Hakozaki (H)         | 1 | 3 | 2 | S_HNK H2 H3 H4 S_KH
+Kaizuka (NK)         | 2 | 4 | 2 | NK1 NK2 S_NKJD NK4 NK5 NK6 NK7 S_NKJA S_HNK
+Kagoshima (JA)       | 3 | 7 | 5 | JA1 JA2 S_JAJD S_NKJA JA5 S_JAJC S_KJAM JA8 JA9 JA10 JA11 JA12 JA13 JA14
+Fukuhoku Yutaka (JC) | 2 | 3 | 2 | JC1 JC2 S_JCJD JC4 JC5 S_JAJC
+Kashii (JD)          | 3 | 4 | 2 | JD1 JD2 JD3 S_JCJD JD5 JD6 JD7 S_JAJD S_NKJD JD10 JD11 JD12
+Dazaifu (D)          | 1 | 2 | 1 | D1 D2 S_TD
+Tenjin Omuta (T)     | 3 | 4 | 2 | T1 S_TD T3 T4 T5 T6 T7 S_TM T9 T10 S_NT S_KTN
+Hakata-Minami (M)    | 1 | 2 | 1 | S_TM M2 S_KJAM
+Nanakuma (N)         | 3 | 4 | 2 | N1 N2 N3 N4 N5 N6 N7 N8 N9 S_NT N11 S_KTN
+Chikuhi (JK)         | 1 | 4 | 2 | JK1 JK2 JK3 JK4 JK5 S_KJK
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: true
+
+[OPPONENTS]
+# Enter turn numbers when opponents complete routes (e.g. Kagoshima (JA) : 10)
+
+[TURNS]
+# Enter transit cards sequence here
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3

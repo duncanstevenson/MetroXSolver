@@ -145,13 +145,45 @@
       if (currentSection === 'MAP') {
         const parts = line.split('|').map(s => s.trim());
         if (parts.length >= 5) {
-          rawRoutes.push({
+          const rr = {
             name: parts[0],
             windows: parseInt(parts[1], 10),
             gold: parseInt(parts[2], 10),
             silver: parseInt(parts[3], 10),
-            stations: parts[4].split(/\s+/)
-          });
+            stations: parts[4].split(/\s+/).filter(Boolean),
+            is_loop: false,
+            is_branching: false,
+            branches: []
+          };
+
+          if (parts.length >= 6 && parts[5]) {
+            const mod = parts[5].trim();
+            const modUpper = mod.toUpperCase();
+            if (modUpper === 'LOOP' || modUpper === 'BIDIRECTIONAL') {
+              rr.is_loop = true;
+            } else if (modUpper.startsWith('BRANCH')) {
+              const rest = mod.slice(6).trim();
+              const specs = rest.split(';').map(s => s.trim()).filter(Boolean);
+              for (const bspec of specs) {
+                const bparts = bspec.split(':').map(s => s.trim());
+                if (bparts.length >= 3) {
+                  const gs = bparts[1].split('/').map(s => s.trim());
+                  const gold = gs.length >= 2 ? parseInt(gs[0], 10) : rr.gold;
+                  const silver = gs.length >= 2 ? parseInt(gs[1], 10) : rr.silver;
+                  rr.branches.push({
+                    label: bparts[0],
+                    gold,
+                    silver,
+                    stations: bparts[2].split(/\s+/).filter(Boolean)
+                  });
+                }
+              }
+              if (rr.branches.length > 0) {
+                rr.is_branching = true;
+              }
+            }
+          }
+          rawRoutes.push(rr);
         }
       } else if (currentSection === 'OPPONENTS') {
         const parts = line.split(':').map(s => s.trim());
@@ -184,16 +216,20 @@
       }
     }
 
-    // Index unique stations
+    // Index unique stations (trunk + all branch stations)
     const stationNameToId = new Map();
     const stationNames = [];
+    const ensureStation = (sname) => {
+      if (!stationNameToId.has(sname)) {
+        const id = stationNames.length;
+        stationNameToId.set(sname, id);
+        stationNames.push(sname);
+      }
+    };
     for (const rr of rawRoutes) {
-      for (const sname of rr.stations) {
-        if (!stationNameToId.has(sname)) {
-          const id = stationNames.length;
-          stationNameToId.set(sname, id);
-          stationNames.push(sname);
-        }
+      for (const sname of rr.stations) ensureStation(sname);
+      for (const br of rr.branches) {
+        for (const sname of br.stations) ensureStation(sname);
       }
     }
 
@@ -205,23 +241,80 @@
     for (let i = 0; i < rawRoutes.length; ++i) {
       const rr = rawRoutes[i];
       let mask = 0n;
+      let trunkMask = 0n;
       const sIds = [];
+      const trunkIds = [];
 
       for (const sname of rr.stations) {
         const sid = stationNameToId.get(sname);
-        sIds.push(sid);
-        mask |= (1n << BigInt(sid));
-        stationDegrees[sid]++;
+        const bit = 1n << BigInt(sid);
+        trunkIds.push(sid);
+        trunkMask |= bit;
+        if ((mask & bit) === 0n) {
+          sIds.push(sid);
+          mask |= bit;
+          stationDegrees[sid]++;
+        }
+      }
+
+      const reverseStations = [];
+      if (rr.is_loop && sIds.length >= 2) {
+        reverseStations.push(sIds[0]);
+        for (let k = sIds.length - 1; k >= 1; --k) {
+          reverseStations.push(sIds[k]);
+        }
+      }
+
+      const branches = [];
+      let goldBonus = rr.gold;
+      let silverBonus = rr.silver;
+      if (rr.is_branching) {
+        let maxG = 0, maxS = 0;
+        for (const br of rr.branches) {
+          const bStations = trunkIds.slice();
+          let bMask = trunkMask;
+          let exclMask = 0n;
+          for (const sname of br.stations) {
+            const sid = stationNameToId.get(sname);
+            const bit = 1n << BigInt(sid);
+            bStations.push(sid);
+            bMask |= bit;
+            if ((trunkMask & bit) === 0n) {
+              exclMask |= bit;
+            }
+            if ((mask & bit) === 0n) {
+              sIds.push(sid);
+              mask |= bit;
+              stationDegrees[sid]++;
+            }
+          }
+          maxG = Math.max(maxG, br.gold);
+          maxS = Math.max(maxS, br.silver);
+          branches.push({
+            label: br.label,
+            gold_bonus: br.gold,
+            silver_bonus: br.silver,
+            stations: bStations,
+            mask: bMask,
+            exclusive_mask: exclMask
+          });
+        }
+        if (maxG > 0) goldBonus = maxG;
+        if (maxS > 0) silverBonus = maxS;
       }
 
       routes.push({
         id: i,
         name: rr.name,
         max_windows: rr.windows,
-        gold_bonus: rr.gold,
-        silver_bonus: rr.silver,
+        gold_bonus: goldBonus,
+        silver_bonus: silverBonus,
         stations: sIds,
-        mask: mask
+        mask: mask,
+        is_loop: rr.is_loop,
+        reverse_stations: reverseStations,
+        is_branching: rr.is_branching,
+        branches: branches
       });
       routeNameToIdx.set(rr.name, i);
     }
@@ -293,39 +386,55 @@
       return count;
     }
 
+    canCompletePathWithoutWindows(state, routeIdx, path, turn) {
+      let freeNeeded = 0;
+      for (const sid of path) {
+        if (!((state.stations_marked >> BigInt(sid)) & 1n)) {
+          let hasOpen = false;
+          for (let o = 0; o < this.map.routes.length; ++o) {
+            if (o !== routeIdx && ((this.map.routes[o].mask >> BigInt(sid)) & 1n) &&
+                state.windows_used[o] < this.map.routes[o].max_windows) {
+              hasOpen = true;
+              break;
+            }
+          }
+          if (!hasOpen) {
+            freeNeeded++;
+          }
+        }
+      }
+      return freeNeeded <= this.remainingFreeCards[turn];
+    }
+
     computeUpperBound(state, turn) {
       let ub = state.route_score + state.transfer_score;
       const turn1Based = turn + 1;
 
-      // 1. Incomplete route bonuses (pruning impossible routes, accounting for free cards)
+      // 1. Incomplete route bonuses (pruning impossible routes, accounting for free cards & branching)
       for (let i = 0; i < this.map.routes.length; ++i) {
         if (!(state.completed_routes_mask & (1 << i))) {
           const r = this.map.routes[i];
-          if (state.windows_used[i] >= r.max_windows) {
-            let freeNeeded = 0;
-            for (const sid of r.stations) {
-              if (!((state.stations_marked >> BigInt(sid)) & 1n)) {
-                let hasOpen = false;
-                for (let o = 0; o < this.map.routes.length; ++o) {
-                  if (o !== i && ((this.map.routes[o].mask >> BigInt(sid)) & 1n) &&
-                      state.windows_used[o] < this.map.routes[o].max_windows) {
-                    hasOpen = true;
-                    break;
-                  }
-                }
-                if (!hasOpen) {
-                  freeNeeded++;
-                }
-              }
-            }
-            if (freeNeeded > this.remainingFreeCards[turn]) continue;
-          }
+          const isGold = (turn1Based <= this.scenario.opponent_finish_turns[i]);
 
-          const oppTurn = this.scenario.opponent_finish_turns[i];
-          if (turn1Based <= oppTurn) {
-            ub += this.map.routes[i].gold_bonus;
+          if (r.is_branching) {
+            const chosen = state.branch_choices ? state.branch_choices[i] : -1;
+            let bestBranchBonus = 0;
+            for (let b = 0; b < r.branches.length; ++b) {
+              if (chosen >= 0 && b !== chosen) continue;
+              if (state.windows_used[i] >= r.max_windows &&
+                  !this.canCompletePathWithoutWindows(state, i, r.branches[b].stations, turn)) {
+                continue;
+              }
+              const bonus = isGold ? r.branches[b].gold_bonus : r.branches[b].silver_bonus;
+              if (bonus > bestBranchBonus) bestBranchBonus = bonus;
+            }
+            ub += bestBranchBonus;
           } else {
-            ub += this.map.routes[i].silver_bonus;
+            if (state.windows_used[i] >= r.max_windows &&
+                !this.canCompletePathWithoutWindows(state, i, r.stations, turn)) {
+              continue;
+            }
+            ub += isGold ? r.gold_bonus : r.silver_bonus;
           }
         }
       }
@@ -349,6 +458,139 @@
       return ub;
     }
 
+    appendMovesForPath(state, routeIdx, path, card, allowShortUse, futureTransfersExist, out) {
+      if (card.type === 'TRANSFER') {
+        let firstEmpty = -1;
+        for (const sid of path) {
+          if (!((state.stations_marked >> BigInt(sid)) & 1n)) {
+            firstEmpty = sid;
+            break;
+          }
+        }
+        out.push({
+          route_idx: routeIdx,
+          marked_stations: firstEmpty !== -1 ? [firstEmpty] : [],
+          is_transfer: firstEmpty !== -1,
+          transfer_station: firstEmpty,
+          transfer_points: firstEmpty !== -1 ? this.map.station_transfer_pts[firstEmpty] : 0,
+          branch_choice: -1
+        });
+      }
+      else if (card.type === 'NUMBER') {
+        let firstEmptyIdx = path.length;
+        for (let i = 0; i < path.length; ++i) {
+          if (!((state.stations_marked >> BigInt(path[i])) & 1n)) {
+            firstEmptyIdx = i;
+            break;
+          }
+        }
+
+        if (firstEmptyIdx === path.length) {
+          out.push({
+            route_idx: routeIdx,
+            marked_stations: [],
+            is_transfer: false,
+            transfer_station: -1,
+            transfer_points: 0,
+            branch_choice: -1
+          });
+        } else {
+          const candidates = [];
+          for (let i = firstEmptyIdx; i < path.length && candidates.length < card.value; ++i) {
+            if ((state.stations_marked >> BigInt(path[i])) & 1n) {
+              break;
+            }
+            candidates.push(path[i]);
+          }
+
+          out.push({
+            route_idx: routeIdx,
+            marked_stations: candidates,
+            is_transfer: false,
+            transfer_station: -1,
+            transfer_points: 0,
+            branch_choice: -1
+          });
+
+          if (allowShortUse && futureTransfersExist && candidates.length > 1) {
+            for (let len = 1; len < candidates.length; ++len) {
+              const nextStation = candidates[len];
+              if (this.map.station_degrees[nextStation] >= 2) {
+                out.push({
+                  route_idx: routeIdx,
+                  marked_stations: candidates.slice(0, len),
+                  is_transfer: false,
+                  transfer_station: -1,
+                  transfer_points: 0,
+                  branch_choice: -1
+                });
+              }
+            }
+          }
+        }
+      }
+      else if (card.type === 'SKIP') {
+        const candidates = [];
+        for (let i = 0; i < path.length && candidates.length < card.value; ++i) {
+          if (!((state.stations_marked >> BigInt(path[i])) & 1n)) {
+            candidates.push(path[i]);
+          }
+        }
+
+        if (candidates.length === 0) {
+          out.push({
+            route_idx: routeIdx,
+            marked_stations: [],
+            is_transfer: false,
+            transfer_station: -1,
+            transfer_points: 0,
+            branch_choice: -1
+          });
+        } else {
+          out.push({
+            route_idx: routeIdx,
+            marked_stations: candidates,
+            is_transfer: false,
+            transfer_station: -1,
+            transfer_points: 0,
+            branch_choice: -1
+          });
+
+          if (allowShortUse && futureTransfersExist && candidates.length > 1) {
+            for (let len = 1; len < candidates.length; ++len) {
+              const nextStation = candidates[len];
+              if (this.map.station_degrees[nextStation] >= 2) {
+                out.push({
+                  route_idx: routeIdx,
+                  marked_stations: candidates.slice(0, len),
+                  is_transfer: false,
+                  transfer_station: -1,
+                  transfer_points: 0,
+                  branch_choice: -1
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    isDuplicateMove(existing, startIdx, cand) {
+      const candKey = cand.marked_stations.slice().sort((a, b) => a - b).join(',');
+      for (let i = startIdx; i < existing.length; ++i) {
+        const e = existing[i];
+        if (e.is_transfer !== cand.is_transfer ||
+            e.transfer_station !== cand.transfer_station ||
+            e.branch_choice !== cand.branch_choice ||
+            e.marked_stations.length !== cand.marked_stations.length) {
+          continue;
+        }
+        const eKey = e.marked_stations.slice().sort((a, b) => a - b).join(',');
+        if (eKey === candKey) return true;
+      }
+      return false;
+    }
+
     generateMoves(state, turn) {
       const moves = [];
       const card = this.scenario.turns[turn];
@@ -360,10 +602,15 @@
         for (let s = 0; s < this.map.total_stations; ++s) {
           if (!((state.stations_marked >> BigInt(s)) & 1n)) {
             let inIncomplete = false;
-            for (let r = 0; r < this.map.routes.length; ++r) {
-              if (!(state.completed_routes_mask & (1 << r)) && ((this.map.routes[r].mask >> BigInt(s)) & 1n)) {
-                inIncomplete = true;
-                break;
+            for (let rIdx = 0; rIdx < this.map.routes.length; ++rIdx) {
+              if (!(state.completed_routes_mask & (1 << rIdx))) {
+                const rt = this.map.routes[rIdx];
+                const chosen = state.branch_choices ? state.branch_choices[rIdx] : -1;
+                const checkMask = (rt.is_branching && chosen >= 0) ? rt.branches[chosen].mask : rt.mask;
+                if ((checkMask >> BigInt(s)) & 1n) {
+                  inIncomplete = true;
+                  break;
+                }
               }
             }
             if (inIncomplete) {
@@ -373,7 +620,8 @@
                 marked_stations: [s],
                 is_transfer: false,
                 transfer_station: -1,
-                transfer_points: 0
+                transfer_points: 0,
+                branch_choice: -1
               });
             }
           }
@@ -386,7 +634,8 @@
                 marked_stations: [s],
                 is_transfer: false,
                 transfer_station: -1,
-                transfer_points: 0
+                transfer_points: 0,
+                branch_choice: -1
               });
             }
           }
@@ -397,115 +646,43 @@
       for (const r of this.map.routes) {
         if (state.windows_used[r.id] >= r.max_windows) continue;
 
-        if (card.type === 'TRANSFER') {
-          let firstEmpty = -1;
-          for (const sid of r.stations) {
-            if (!((state.stations_marked >> BigInt(sid)) & 1n)) {
-              firstEmpty = sid;
-              break;
-            }
-          }
-          const m = {
-            route_idx: r.id,
-            marked_stations: firstEmpty !== -1 ? [firstEmpty] : [],
-            is_transfer: firstEmpty !== -1,
-            transfer_station: firstEmpty,
-            transfer_points: firstEmpty !== -1 ? this.map.station_transfer_pts[firstEmpty] : 0
-          };
-          moves.push(m);
-        }
-        else if (card.type === 'NUMBER') {
-          let firstEmptyIdx = r.stations.length;
-          for (let i = 0; i < r.stations.length; ++i) {
-            if (!((state.stations_marked >> BigInt(r.stations[i])) & 1n)) {
-              firstEmptyIdx = i;
-              break;
-            }
-          }
-
-          if (firstEmptyIdx === r.stations.length) {
-            moves.push({
-              route_idx: r.id,
-              marked_stations: [],
-              is_transfer: false,
-              transfer_station: -1,
-              transfer_points: 0
-            });
-          } else {
-            const candidates = [];
-            for (let i = firstEmptyIdx; i < r.stations.length && candidates.length < card.value; ++i) {
-              if ((state.stations_marked >> BigInt(r.stations[i])) & 1n) {
-                break; // Stopped by already marked station
-              }
-              candidates.push(r.stations[i]);
-            }
-
-            // 1. Full fill
-            moves.push({
-              route_idx: r.id,
-              marked_stations: candidates,
-              is_transfer: false,
-              transfer_station: -1,
-              transfer_points: 0
-            });
-
-            // 2. Optional underfill if allowed
-            if (allowShortUse && futureTransfersExist && candidates.length > 1) {
-              for (let len = 1; len < candidates.length; ++len) {
-                const nextStation = candidates[len];
-                if (this.map.station_degrees[nextStation] >= 2) {
-                  moves.push({
-                    route_idx: r.id,
-                    marked_stations: candidates.slice(0, len),
-                    is_transfer: false,
-                    transfer_station: -1,
-                    transfer_points: 0
-                  });
+        if (r.is_branching) {
+          const chosen = state.branch_choices ? state.branch_choices[r.id] : -1;
+          const routeStart = moves.length;
+          for (let b = 0; b < r.branches.length; ++b) {
+            if (chosen >= 0 && b !== chosen) continue;
+            const branchMoves = [];
+            this.appendMovesForPath(state, r.id, r.branches[b].stations, card, allowShortUse, futureTransfersExist, branchMoves);
+            for (const m of branchMoves) {
+              if (chosen >= 0) {
+                m.branch_choice = chosen;
+              } else {
+                let entersBranch = false;
+                for (const sid of m.marked_stations) {
+                  if ((r.branches[b].exclusive_mask >> BigInt(sid)) & 1n) {
+                    entersBranch = true;
+                    break;
+                  }
                 }
+                m.branch_choice = entersBranch ? b : -1;
+              }
+              if (!this.isDuplicateMove(moves, routeStart, m)) {
+                moves.push(m);
               }
             }
           }
-        }
-        else if (card.type === 'SKIP') {
-          const candidates = [];
-          for (let i = 0; i < r.stations.length && candidates.length < card.value; ++i) {
-            if (!((state.stations_marked >> BigInt(r.stations[i])) & 1n)) {
-              candidates.push(r.stations[i]);
+        } else if (r.is_loop && r.reverse_stations && r.reverse_stations.length > 0) {
+          const routeStart = moves.length;
+          this.appendMovesForPath(state, r.id, r.stations, card, allowShortUse, futureTransfersExist, moves);
+          const revMoves = [];
+          this.appendMovesForPath(state, r.id, r.reverse_stations, card, allowShortUse, futureTransfersExist, revMoves);
+          for (const m of revMoves) {
+            if (!this.isDuplicateMove(moves, routeStart, m)) {
+              moves.push(m);
             }
           }
-
-          if (candidates.length === 0) {
-            moves.push({
-              route_idx: r.id,
-              marked_stations: [],
-              is_transfer: false,
-              transfer_station: -1,
-              transfer_points: 0
-            });
-          } else {
-            moves.push({
-              route_idx: r.id,
-              marked_stations: candidates,
-              is_transfer: false,
-              transfer_station: -1,
-              transfer_points: 0
-            });
-
-            if (allowShortUse && futureTransfersExist && candidates.length > 1) {
-              for (let len = 1; len < candidates.length; ++len) {
-                const nextStation = candidates[len];
-                if (this.map.station_degrees[nextStation] >= 2) {
-                  moves.push({
-                    route_idx: r.id,
-                    marked_stations: candidates.slice(0, len),
-                    is_transfer: false,
-                    transfer_station: -1,
-                    transfer_points: 0
-                  });
-                }
-              }
-            }
-          }
+        } else {
+          this.appendMovesForPath(state, r.id, r.stations, card, allowShortUse, futureTransfersExist, moves);
         }
       }
 
@@ -517,6 +694,9 @@
         stations_marked: state.stations_marked,
         completed_routes_mask: state.completed_routes_mask,
         windows_used: new Uint8Array(state.windows_used),
+        branch_choices: state.branch_choices
+          ? new Int8Array(state.branch_choices)
+          : new Int8Array(this.map.routes.length).fill(-1),
         transfer_score: state.transfer_score,
         route_score: state.route_score
       };
@@ -525,6 +705,9 @@
 
       if (move.route_idx !== -1) {
         next.windows_used[move.route_idx]++;
+        if (move.branch_choice >= 0) {
+          next.branch_choices[move.route_idx] = move.branch_choice;
+        }
       }
 
       for (const sid of move.marked_stations) {
@@ -542,9 +725,32 @@
       for (let i = 0; i < this.map.routes.length; ++i) {
         if (!(next.completed_routes_mask & (1 << i))) {
           const r = this.map.routes[i];
-          if ((next.stations_marked & r.mask) === r.mask) {
+          const isGold = (turn1Based <= this.scenario.opponent_finish_turns[i]);
+          if (r.is_branching) {
+            const chosen = next.branch_choices[i];
+            let bestB = -1;
+            let bestBonus = -1;
+            for (let b = 0; b < r.branches.length; ++b) {
+              if (chosen >= 0 && b !== chosen) continue;
+              if ((next.stations_marked & r.branches[b].mask) === r.branches[b].mask) {
+                const bonus = isGold ? r.branches[b].gold_bonus : r.branches[b].silver_bonus;
+                if (bonus > bestBonus) {
+                  bestBonus = bonus;
+                  bestB = b;
+                }
+              }
+            }
+            if (bestB >= 0) {
+              next.completed_routes_mask |= (1 << i);
+              next.branch_choices[i] = bestB;
+              next.route_score += bestBonus;
+
+              move.completed_routes.push(i);
+              move.completion_bonuses.push(bestBonus);
+              move.is_gold_bonus.push(isGold);
+            }
+          } else if ((next.stations_marked & r.mask) === r.mask) {
             next.completed_routes_mask |= (1 << i);
-            const isGold = (turn1Based <= this.scenario.opponent_finish_turns[i]);
             const bonus = isGold ? r.gold_bonus : r.silver_bonus;
             next.route_score += bonus;
 
@@ -564,6 +770,7 @@
           stations_marked: 0n,
           completed_routes_mask: 0,
           windows_used: new Uint8Array(this.map.routes.length),
+          branch_choices: new Int8Array(this.map.routes.length).fill(-1),
           transfer_score: 0,
           route_score: 0
         },
@@ -642,7 +849,8 @@
       if (ub <= this.bestScore) return;
 
       // Transposition key
-      const key = `${turn}_${state.stations_marked.toString(36)}_${state.windows_used.join(',')}`;
+      const bKey = state.branch_choices ? state.branch_choices.join(',') : '';
+      const key = `${turn}_${state.stations_marked.toString(36)}_${state.windows_used.join(',')}_${bKey}`;
       const curScore = state.route_score + state.transfer_score;
       if (this.transpositionTable.has(key) && this.transpositionTable.get(key) >= curScore) {
         return;
@@ -692,6 +900,7 @@
         stations_marked: 0n,
         completed_routes_mask: 0,
         windows_used: new Uint8Array(this.map.routes.length),
+        branch_choices: new Int8Array(this.map.routes.length).fill(-1),
         transfer_score: 0,
         route_score: 0
       };

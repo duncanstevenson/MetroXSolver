@@ -1,0 +1,29 @@
+# ===================================================================
+# METRO X - SENDAI MAP (Official OKAZU Brand Expansion)
+# 8 Lines | 21 Train Car Windows | 73 Unique Stations
+# Note: Tohoku (TH) is an exclusive branching route (| BRANCH): at S_THST_FORK
+# players choose either branch a (5/3, TH_A4..TH_A5) or branch b (3/2, TH_B1..TH_B2),
+# never both.
+# ===================================================================
+
+[MAP]
+# Format: RouteName | Windows | GoldBonus | SilverBonus | StationIDs (Start -> End) [| LOOP or BRANCH ...]
+Namboku (N)         | 4 | 7 | 5 | N1 N2 N3 N4 N5 S_NSZ N7 N8 N9 S_NTSS N11 N12 N13 N14 S_NTHJBAA N16 N17
+Senzan (SZ)         | 2 | 4 | 2 | SZ1 SZ2 SZ3 SZ4 SZ5 SZ6 S_NSZ SZ8 S_SEND
+Tozai (T)           | 4 | 6 | 4 | T1 T2 T3 T4 T5 T6 S_NTSS T8 T9 T10 T11 T12 T13
+Senseki (SS)        | 4 | 7 | 5 | S_SSST1 S_SSST2 SS3 SS4 SS5 SS6 SS7 SS8 SS9 SS10 SS11 SS12 SS13 SS14 SS15 S_SEND S_NTSS
+Senseki-Tohoku (ST) | 1 | 2 | 1 | S_SSST1 S_SSST2 S_THST3 S_THST4 S_THST5 S_THST_FORK S_THST_WEST S_SEND
+Tohoku (TH)         | 3 | 5 | 3 | TH1 TH2 S_THJB_BOT S_THJB_MID S_THJBAA3 S_THJBAA2 S_THJBAA1 S_NTHJBAA S_SEND S_THST_WEST S_THST_FORK | BRANCH a:5/3:S_THST5 S_THST4 S_THST3 TH_A4 TH_A5 ; b:3/2:TH_B1 TH_B2
+Airport Access (AA) | 1 | 3 | 2 | AA1 AA2 AA3 S_THJBAA3 S_THJBAA2 S_THJBAA1 S_NTHJBAA S_SEND
+Joban (JB)          | 2 | 3 | 2 | JB1 JB2 S_THJB_BOT S_THJB_MID S_THJBAA3 S_THJBAA2 S_THJBAA1 S_NTHJBAA S_SEND
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: true
+
+[OPPONENTS]
+# Enter turn numbers when opponents complete routes (e.g. Namboku (N) : 8)
+
+[TURNS]
+# Enter transit cards sequence here
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3
