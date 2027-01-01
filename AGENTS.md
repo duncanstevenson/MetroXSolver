@@ -19,7 +19,7 @@ The project maintains **two feature-parity engines**:
 | `src/solver.hpp` | `MetroXSolver` (Beam Search warm-start + DFBnB + transposition table + Free-card-aware dead-route UB pruning + `max_states` budget + deck validation guard). `compute_upper_bound` and `generate_moves` are public for tests. |
 | `src/main.cpp` | CLI entry point supporting `--json`, `--strict` / `--allow-short-use`, `--max-states <N>` (`--budget`, `-b`), and `--no-deck-validation` / `--validate-deck`. |
 | `ui/metrox_engine.js` | Pure JS engine (`TRANSIT_DECK_COUNTS`, `validateTurnSequence`, `parseScenario`, `parseCardToken`, `cardToString`, `MetroXSolver`, `solveMetroX`, `getEmptyStationsPenalty`). |
-| `ui/index.html` | Tailwind-styled Web Studio UI with official map presets, opponent completion timings, raw map editor, turn builder with live per-card remaining deck counts and inline validation feedback, solver settings, `.txt` export, and client-side solve with `/api/solve` fallback. |
+| `ui/index.html` | Tailwind-styled Web Studio UI with official map presets, raw map editor, turn builder with live per-card remaining deck counts, inline validation feedback, per-turn-chip searchable opponent win picker, solver settings, `.txt` export, and client-side solve with `/api/solve` fallback. |
 | `index.html` | Root redirect to `ui/index.html` for GitHub Pages deployment. |
 | `server.py` | Optional local Python HTTP server serving `ui/` on `http://localhost:8000` with `POST /api/solve` delegating to `metrox_solver.exe --json`. |
 | `scenarios/` | Built-in scenarios (`tokyo.txt`, `osaka.txt`, `sample_game.txt`, `test_timing.txt`). |

@@ -49,25 +49,8 @@
   <!-- Main Content Layout -->
   <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-    <!-- Left Column: Map & Opponents (5 cols) -->
+    <!-- Left Column: Map & Settings (5 cols) -->
     <div class="lg:col-span-5 space-y-6">
-      
-      <!-- Opponent Timings -->
-      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm">
-        <div class="flex items-center justify-between mb-4">
-          <div>
-            <h2 class="text-base font-semibold text-white">Opponent Completion Timings</h2>
-            <p class="text-xs text-slate-400">Turn an opponent completed the route (empty = no one finished)</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs px-2 py-1 rounded bg-slate-800 text-slate-400">1-indexed</span>
-            <button id="btn-clear-opponents" class="text-xs text-rose-400 hover:text-rose-300 font-semibold px-2 py-1 rounded hover:bg-rose-950/30 transition">Clear</button>
-          </div>
-        </div>
-        <div id="opponents-list" class="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-          <!-- Populated dynamically -->
-        </div>
-      </section>
 
       <!-- Map Definition -->
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col">
@@ -79,11 +62,11 @@
           <button id="btn-toggle-map-edit" class="text-xs text-teal-400 hover:underline">Edit Raw Text</button>
         </div>
 
-        <div id="map-preview" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+        <div id="map-preview" class="space-y-1.5 max-h-[28rem] overflow-y-auto overflow-x-hidden pr-1">
           <!-- Populated dynamically -->
         </div>
 
-        <textarea id="map-raw-text" class="hidden w-full h-64 p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs mono text-slate-200 focus:outline-none focus:border-teal-500 resize-none"></textarea>
+        <textarea id="map-raw-text" class="hidden w-full h-72 p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs mono text-slate-200 focus:outline-none focus:border-teal-500 resize-none"></textarea>
       </section>
 
       <!-- Settings -->
@@ -125,55 +108,68 @@
 
       <!-- Transit Cards Deck Builder -->
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm">
-        <div class="flex items-center justify-between mb-3">
-          <div>
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div class="min-w-0">
             <h2 class="text-base font-semibold text-white">Transit Cards Turn Sequence</h2>
-            <p class="text-xs text-slate-400">Click buttons below to add cards in the order they were flipped</p>
+            <p class="text-xs text-slate-400">Add flipped cards below; use <span class="text-amber-400 font-semibold">+🏆</span> on a chip for opponent wins</p>
           </div>
-          <div class="flex items-center gap-2">
-            <span id="turn-count-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-teal-400 font-bold border border-slate-700">0 turns</span>
-            <button id="btn-clear-turns" class="text-xs text-rose-400 hover:text-rose-300 font-semibold px-2 py-1 rounded hover:bg-rose-950/30 transition">Clear</button>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="turn-count-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-teal-400 font-bold border border-slate-700 whitespace-nowrap">0 turns</span>
+            <button id="btn-clear-opponents" class="hidden text-xs text-amber-400 hover:text-amber-300 font-semibold px-2 py-1 rounded hover:bg-amber-950/30 transition whitespace-nowrap" title="Clear all opponent wins from turn chips">Clear Wins</button>
+            <button id="btn-clear-turns" class="text-xs text-rose-400 hover:text-rose-300 font-semibold px-2 py-1 rounded hover:bg-rose-950/30 transition whitespace-nowrap">Clear</button>
           </div>
         </div>
 
         <!-- Quick Add Buttons -->
         <div class="grid grid-cols-5 sm:grid-cols-9 gap-2 mb-4">
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight" data-card="2">
-            <span>2</span><span class="deck-rem text-[10px] font-mono opacity-75">2/2</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="2">
+            <span>2</span><span class="deck-rem text-[10px] font-mono opacity-80">2/2</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight" data-card="3">
-            <span>3</span><span class="deck-rem text-[10px] font-mono opacity-75">4/4</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="3">
+            <span>3</span><span class="deck-rem text-[10px] font-mono opacity-80">4/4</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight" data-card="4">
-            <span>4</span><span class="deck-rem text-[10px] font-mono opacity-75">4/4</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="4">
+            <span>4</span><span class="deck-rem text-[10px] font-mono opacity-80">4/4</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight" data-card="5">
-            <span>5</span><span class="deck-rem text-[10px] font-mono opacity-75">2/2</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="5">
+            <span>5</span><span class="deck-rem text-[10px] font-mono opacity-80">2/2</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-fuchsia-600/20 text-fuchsia-300 hover:bg-fuchsia-600/30 border border-fuchsia-500/30 transition flex flex-col items-center leading-tight" data-card="6" title="Re-Shuffle card: resets all 20 Transit cards at end of turn">
-            <span>6 ↻</span><span class="deck-rem text-[10px] font-mono opacity-75">1/1</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-fuchsia-600/20 text-fuchsia-300 hover:bg-fuchsia-600/30 border border-fuchsia-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="6" title="Re-Shuffle card: resets all 20 Transit cards at end of turn">
+            <span>6 ↻</span><span class="deck-rem text-[10px] font-mono opacity-80">1/1</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition flex flex-col items-center leading-tight" data-card="S2">
-            <span>S2</span><span class="deck-rem text-[10px] font-mono opacity-75">2/2</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="S2">
+            <span>S2</span><span class="deck-rem text-[10px] font-mono opacity-80">2/2</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition flex flex-col items-center leading-tight" data-card="S3">
-            <span>S3</span><span class="deck-rem text-[10px] font-mono opacity-75">1/1</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="S3">
+            <span>S3</span><span class="deck-rem text-[10px] font-mono opacity-80">1/1</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 border border-purple-500/30 transition flex flex-col items-center leading-tight" data-card="T">
-            <span>TRANS</span><span class="deck-rem text-[10px] font-mono opacity-75">3/3</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 border border-purple-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="T">
+            <span>TRANS</span><span class="deck-rem text-[10px] font-mono opacity-80">3/3</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
-          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 border border-emerald-500/30 transition flex flex-col items-center leading-tight" data-card="FREE">
-            <span>FREE</span><span class="deck-rem text-[10px] font-mono opacity-75">1/1</span>
+          <button class="btn-add-card px-1.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 border border-emerald-500/30 transition flex flex-col items-center leading-tight gap-0.5" data-card="FREE">
+            <span>FREE</span><span class="deck-rem text-[10px] font-mono opacity-80">1/1</span><span class="deck-used text-[9px] font-mono text-slate-400">0 used</span>
           </button>
         </div>
 
         <!-- Turns Strip -->
-        <div id="turns-container" class="flex flex-wrap gap-2 p-3 bg-slate-950 border border-slate-800 rounded-xl min-h-[5rem] max-h-40 overflow-y-auto items-center">
+        <div id="turns-container" class="flex flex-wrap gap-2 p-3 bg-slate-950 border border-slate-800 rounded-xl min-h-[5rem] max-h-60 overflow-y-auto items-center">
           <span id="turns-empty-placeholder" class="text-xs text-slate-500 italic">No cards added yet. Click buttons above.</span>
         </div>
 
+        <!-- Card Type Usage Summary -->
+        <div id="card-usage-summary" class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-slate-400 font-medium mr-0.5">Used:</span>
+            <span class="px-2 py-0.5 rounded-md bg-blue-600/15 text-blue-300 border border-blue-500/25 font-mono">Number <strong id="used-cat-number">0</strong></span>
+            <span class="px-2 py-0.5 rounded-md bg-amber-600/15 text-amber-300 border border-amber-500/25 font-mono">Skip <strong id="used-cat-skip">0</strong></span>
+            <span class="px-2 py-0.5 rounded-md bg-purple-600/15 text-purple-300 border border-purple-500/25 font-mono">Transfer <strong id="used-cat-transfer">0</strong></span>
+            <span class="px-2 py-0.5 rounded-md bg-emerald-600/15 text-emerald-300 border border-emerald-500/25 font-mono">Free <strong id="used-cat-free">0</strong></span>
+          </div>
+          <span id="used-windows-badge" class="px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-300 border border-slate-700 font-mono whitespace-nowrap">Windows 0/23</span>
+        </div>
+
         <!-- Live Deck Validation Status -->
-        <div id="deck-validation-banner" class="mt-3 text-xs rounded-xl px-3 py-2 border hidden"></div>
+        <div id="deck-validation-banner" class="mt-2.5 text-xs rounded-xl px-3 py-2 border hidden"></div>
       </section>
 
       <!-- Solution Output Section -->
@@ -219,6 +215,22 @@
     </div>
 
   </main>
+
+  <!-- Floating Searchable Opponent Win Picker Popover -->
+  <div id="opp-picker-popover" class="hidden fixed z-50 w-64 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl shadow-black/70 overflow-hidden">
+    <div class="px-3 py-2 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between">
+      <span id="opp-picker-title" class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Opponent Win • Turn 1</span>
+      <button id="opp-picker-close" class="text-slate-400 hover:text-white text-sm leading-none px-1">&times;</button>
+    </div>
+    <div class="p-2 border-b border-slate-800">
+      <input type="text" id="opp-picker-search" autocomplete="off"
+             placeholder="Search line name or ID (e.g. F, Tozai)..."
+             class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500">
+    </div>
+    <div id="opp-picker-list" class="max-h-56 overflow-y-auto p-1 space-y-0.5">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
 
   <script>
     const MAP_PRESETS = {
@@ -274,7 +286,14 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       rawMapText = MAP_PRESETS[presetKey].raw;
       opponentTimings = Object.assign({}, MAP_PRESETS[presetKey].opponents);
       document.getElementById('map-raw-text').value = rawMapText;
+      closeOppPicker();
       renderMap();
+      renderTurns();
+    }
+
+    function getShortRouteLabel(name) {
+      const m = name.match(/\(([^)]+)\)\s*$/);
+      return m ? m[1] : name;
     }
 
     function parseMapRoutes(text) {
@@ -297,71 +316,226 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       return routes;
     }
 
+    function pruneStaleOpponentTimings() {
+      const validNames = new Set(parseMapRoutes(rawMapText).map(r => r.name));
+      for (const key of Object.keys(opponentTimings)) {
+        if (!validNames.has(key)) {
+          delete opponentTimings[key];
+        }
+      }
+    }
+
     function renderMap() {
       const routes = parseMapRoutes(rawMapText);
+      pruneStaleOpponentTimings();
       const container = document.getElementById('map-preview');
       container.innerHTML = '';
-      
-      const oppContainer = document.getElementById('opponents-list');
-      oppContainer.innerHTML = '';
 
       routes.forEach(r => {
-        // Map Preview Card
+        // Map Preview Card (compact single-row summary; raw stations editable via Edit Raw Text)
         const card = document.createElement('div');
-        card.className = 'p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between text-xs';
+        card.className = 'px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2 text-xs';
         card.innerHTML = `
-          <div>
-            <span class="font-bold text-white">${r.name}</span>
-            <span class="text-slate-400 ml-2">(${r.windows} windows)</span>
-            <div class="text-[11px] text-slate-400 mt-0.5 truncate max-w-xs">Stations: ${r.stations.join(' → ')}</div>
+          <div class="min-w-0 flex items-baseline gap-2">
+            <span class="font-bold text-white truncate" title="${r.name}">${r.name}</span>
+            <span class="text-[11px] text-slate-400 shrink-0 whitespace-nowrap">${r.windows}w · ${r.stations.length} stops</span>
           </div>
-          <div class="text-right">
-            <span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">Gold: +${r.gold}</span>
-            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 ml-1">Silv: +${r.silver}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold whitespace-nowrap">Gold +${r.gold}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 whitespace-nowrap">Silv +${r.silver}</span>
           </div>
         `;
         container.appendChild(card);
-
-        // Opponent Input
-        const oppRow = document.createElement('div');
-        oppRow.className = 'flex items-center justify-between p-2 rounded-xl bg-slate-950/50 border border-slate-800/80';
-        const currentTurnVal = opponentTimings[r.name] !== undefined ? opponentTimings[r.name] : '';
-        oppRow.innerHTML = `
-          <div class="text-xs font-semibold text-slate-200">${r.name}</div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-[11px] text-slate-400">Finish Turn:</span>
-            <input type="number" min="1" max="50" placeholder="None" value="${currentTurnVal}"
-                   data-route="${r.name}"
-                   class="opp-input w-16 px-2 py-1 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white text-center focus:outline-none focus:border-teal-500">
-            <button class="btn-clear-single-opp text-slate-500 hover:text-rose-400 text-sm px-1 py-0.5 rounded leading-none transition" data-route="${r.name}" title="Clear timing">&times;</button>
-          </div>
-        `;
-        oppContainer.appendChild(oppRow);
-      });
-
-      // Bind opp input listeners
-      document.querySelectorAll('.opp-input').forEach(inp => {
-        inp.addEventListener('input', (e) => {
-          const rName = e.target.dataset.route;
-          const val = e.target.value.trim();
-          if (val === '') {
-            delete opponentTimings[rName];
-          } else {
-            opponentTimings[rName] = parseInt(val);
-          }
-        });
-      });
-
-      // Bind single opp clear buttons
-      document.querySelectorAll('.btn-clear-single-opp').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          const rName = e.currentTarget.dataset.route;
-          delete opponentTimings[rName];
-          const input = document.querySelector(`.opp-input[data-route="${rName}"]`);
-          if (input) input.value = '';
-        });
       });
     }
+
+    // --- Searchable Opponent Win Picker (anchored to turn card chips) ---
+    let oppPickerTurn = null; // 1-indexed turn number
+    let oppPickerHighlightIdx = 0;
+    let oppPickerMatches = [];
+
+    function getFilteredRoutesForPicker(query) {
+      const routes = parseMapRoutes(rawMapText);
+      const q = (query || '').trim().toLowerCase();
+      if (!q) return routes;
+
+      const scored = [];
+      for (const r of routes) {
+        const nameLower = r.name.toLowerCase();
+        const codeLower = getShortRouteLabel(r.name).toLowerCase();
+        let rank = -1;
+        if (codeLower === q) rank = 0;
+        else if (nameLower.startsWith(q)) rank = 1;
+        else if (codeLower.startsWith(q)) rank = 2;
+        else if (nameLower.includes(q)) rank = 3;
+
+        if (rank >= 0) {
+          scored.push({ route: r, rank });
+        }
+      }
+      scored.sort((a, b) => a.rank - b.rank);
+      return scored.map(s => s.route);
+    }
+
+    function renderOppPickerList() {
+      const listEl = document.getElementById('opp-picker-list');
+      const searchEl = document.getElementById('opp-picker-search');
+      oppPickerMatches = getFilteredRoutesForPicker(searchEl.value);
+
+      if (oppPickerHighlightIdx >= oppPickerMatches.length) {
+        oppPickerHighlightIdx = Math.max(0, oppPickerMatches.length - 1);
+      }
+
+      listEl.innerHTML = '';
+      if (oppPickerMatches.length === 0) {
+        listEl.innerHTML = '<div class="px-2.5 py-3 text-center text-xs text-slate-500 italic">No matching lines</div>';
+        return;
+      }
+
+      oppPickerMatches.forEach((r, i) => {
+        const assignedTurn = opponentTimings[r.name];
+        const isOnThisTurn = (assignedTurn === oppPickerTurn);
+        const isOnOtherTurn = (assignedTurn !== undefined && assignedTurn !== oppPickerTurn);
+        const code = getShortRouteLabel(r.name);
+        const isHighlighted = (i === oppPickerHighlightIdx);
+
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition ${
+          isHighlighted
+            ? 'bg-amber-500/20 text-white border border-amber-500/40'
+            : 'hover:bg-slate-800/80 text-slate-200 border border-transparent'
+        }`;
+
+        let statusBadge = '<span class="text-[10px] text-slate-500">+ Add</span>';
+        if (isOnThisTurn) {
+          statusBadge = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">✓ Win</span>';
+        } else if (isOnOtherTurn) {
+          statusBadge = `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Turn #${assignedTurn}</span>`;
+        }
+
+        const showCodePill = (code !== r.name);
+        item.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            ${showCodePill ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-[10px] font-bold shrink-0">${code}</span>` : ''}
+            <span class="truncate font-medium">${r.name}</span>
+          </div>
+          <div class="shrink-0">${statusBadge}</div>
+        `;
+
+        item.addEventListener('mouseenter', () => {
+          oppPickerHighlightIdx = i;
+        });
+
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleOpponentWinOnTurn(r.name, oppPickerTurn);
+        });
+
+        listEl.appendChild(item);
+      });
+    }
+
+    function toggleOpponentWinOnTurn(routeName, turnNum) {
+      if (opponentTimings[routeName] === turnNum) {
+        delete opponentTimings[routeName];
+      } else {
+        opponentTimings[routeName] = turnNum;
+      }
+      renderTurns();
+      if (oppPickerTurn !== null) {
+        renderOppPickerList();
+        document.getElementById('opp-picker-search').focus();
+      }
+    }
+
+    function openOppPicker(turnNum, anchorEl) {
+      const popover = document.getElementById('opp-picker-popover');
+      const titleEl = document.getElementById('opp-picker-title');
+      const searchEl = document.getElementById('opp-picker-search');
+
+      if (oppPickerTurn === turnNum && !popover.classList.contains('hidden')) {
+        closeOppPicker();
+        return;
+      }
+
+      oppPickerTurn = turnNum;
+      oppPickerHighlightIdx = 0;
+      titleEl.textContent = `Opponent Win • Turn #${turnNum}`;
+      searchEl.value = '';
+      popover.classList.remove('hidden');
+      renderOppPickerList();
+
+      // Position near anchor chip, keeping within viewport
+      const rect = anchorEl.getBoundingClientRect();
+      const popWidth = 256;
+      const popHeight = popover.offsetHeight || 280;
+      let left = rect.left;
+      if (left + popWidth > window.innerWidth - 12) {
+        left = Math.max(12, window.innerWidth - popWidth - 12);
+      }
+      let top = rect.bottom + 6;
+      if (top + popHeight > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - popHeight - 6);
+      }
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+
+      searchEl.focus();
+    }
+
+    function closeOppPicker() {
+      oppPickerTurn = null;
+      document.getElementById('opp-picker-popover').classList.add('hidden');
+    }
+
+    document.getElementById('opp-picker-close').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeOppPicker();
+    });
+
+    document.getElementById('opp-picker-search').addEventListener('input', () => {
+      oppPickerHighlightIdx = 0;
+      renderOppPickerList();
+    });
+
+    document.getElementById('opp-picker-search').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (oppPickerMatches.length > 0) {
+          oppPickerHighlightIdx = (oppPickerHighlightIdx + 1) % oppPickerMatches.length;
+          renderOppPickerList();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (oppPickerMatches.length > 0) {
+          oppPickerHighlightIdx = (oppPickerHighlightIdx - 1 + oppPickerMatches.length) % oppPickerMatches.length;
+          renderOppPickerList();
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (oppPickerMatches.length > 0 && oppPickerTurn !== null) {
+          const chosen = oppPickerMatches[oppPickerHighlightIdx] || oppPickerMatches[0];
+          toggleOpponentWinOnTurn(chosen.name, oppPickerTurn);
+          document.getElementById('opp-picker-search').value = '';
+          oppPickerHighlightIdx = 0;
+          renderOppPickerList();
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeOppPicker();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const popover = document.getElementById('opp-picker-popover');
+      if (!popover.classList.contains('hidden') && !popover.contains(e.target) && !e.target.closest('.btn-chip-opp')) {
+        closeOppPicker();
+      }
+    });
+
+    window.addEventListener('resize', closeOppPicker);
+    document.getElementById('turns-container').addEventListener('scroll', closeOppPicker);
 
     function getDeckValidation() {
       if (typeof MetroXEngine !== 'undefined' && MetroXEngine.validateTurnSequence) {
@@ -376,29 +550,74 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         ? MetroXEngine.TRANSIT_DECK_COUNTS
         : {};
 
-      // Update per-card remaining badges & disabled state
+      // Tally total cards used across the entire game so far (per card & per category)
+      const usedByCard = {};
+      const usedByCat = { NUMBER: 0, SKIP: 0, TRANSFER: 0, FREE: 0 };
+      for (const tok of turnsList) {
+        const parsed = (typeof MetroXEngine !== 'undefined' && MetroXEngine.parseCardToken)
+          ? MetroXEngine.parseCardToken(tok)
+          : { type: 'NUMBER', value: parseInt(tok, 10) || 0 };
+        const key = (typeof MetroXEngine !== 'undefined' && MetroXEngine.cardToString)
+          ? MetroXEngine.cardToString(parsed)
+          : (tok === 'T' ? 'TRANSFER' : tok);
+        usedByCard[key] = (usedByCard[key] || 0) + 1;
+        if (usedByCat[parsed.type] !== undefined) {
+          usedByCat[parsed.type]++;
+        }
+      }
+
+      // Update category usage pills & window progress
+      const elNum = document.getElementById('used-cat-number');
+      const elSkip = document.getElementById('used-cat-skip');
+      const elTrans = document.getElementById('used-cat-transfer');
+      const elFree = document.getElementById('used-cat-free');
+      const elWin = document.getElementById('used-windows-badge');
+      if (elNum) elNum.textContent = usedByCat.NUMBER;
+      if (elSkip) elSkip.textContent = usedByCat.SKIP;
+      if (elTrans) elTrans.textContent = usedByCat.TRANSFER;
+      if (elFree) elFree.textContent = usedByCat.FREE;
+      if (elWin) {
+        const totalWindows = parseMapRoutes(rawMapText).reduce((sum, r) => sum + (r.windows || 0), 0);
+        const windowsUsed = turnsList.length - usedByCat.FREE;
+        elWin.textContent = `Windows ${windowsUsed}/${totalWindows}`;
+        elWin.className = windowsUsed > totalWindows
+          ? 'px-2 py-0.5 rounded-md bg-rose-950/60 text-rose-300 border border-rose-500/40 font-mono whitespace-nowrap'
+          : (windowsUsed === totalWindows && totalWindows > 0
+              ? 'px-2 py-0.5 rounded-md bg-teal-950/60 text-teal-300 border border-teal-500/40 font-mono whitespace-nowrap'
+              : 'px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-300 border border-slate-700 font-mono whitespace-nowrap');
+      }
+
+      // Update per-card remaining badges, total used counts, & disabled state
       document.querySelectorAll('.btn-add-card').forEach(btn => {
         const raw = btn.dataset.card;
         const key = raw === 'T' ? 'TRANSFER' : raw;
         const maxCount = deckCounts[key];
         const rem = validation.remaining_counts[key];
+        const used = usedByCard[key] || 0;
         const remEl = btn.querySelector('.deck-rem');
+        const usedEl = btn.querySelector('.deck-used');
 
         if (remEl && maxCount !== undefined && rem !== undefined) {
           remEl.textContent = `${rem}/${maxCount}`;
+        }
+        if (usedEl) {
+          usedEl.textContent = `${used} used`;
+          usedEl.className = used > 0
+            ? 'deck-used text-[9px] font-mono text-slate-200/90'
+            : 'deck-used text-[9px] font-mono text-slate-500';
         }
 
         const depleted = (rem !== undefined && rem <= 0);
         if (validateDeck && depleted) {
           btn.disabled = true;
           btn.classList.add('opacity-35', 'cursor-not-allowed');
-          btn.title = `0 copies of ${raw} left in cycle ${validation.shuffle_cycles} — draw 6 to reshuffle`;
+          btn.title = `0 copies of ${raw} left in cycle ${validation.shuffle_cycles} (${used} used so far) — draw 6 to reshuffle`;
         } else {
           btn.disabled = false;
           btn.classList.remove('opacity-35', 'cursor-not-allowed');
           btn.title = raw === '6'
-            ? "Re-Shuffle card: resets all 20 Transit cards at end of turn"
-            : `Add ${raw} (${rem}/${maxCount} left in current cycle)`;
+            ? `Re-Shuffle card (${used} used so far): resets all 20 Transit cards at end of turn`
+            : `Add ${raw} (${rem}/${maxCount} left in cycle ${validation.shuffle_cycles}, ${used} used so far)`;
         }
       });
 
@@ -433,7 +652,24 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
     function renderTurns() {
       const container = document.getElementById('turns-container');
       const badge = document.getElementById('turn-count-badge');
+      const clearWinsBtn = document.getElementById('btn-clear-opponents');
       badge.textContent = `${turnsList.length} turns`;
+
+      // Group opponent wins by 1-indexed turn number (only for turns currently present)
+      const winsByTurn = new Map();
+      let totalWins = 0;
+      for (const [routeName, turnNum] of Object.entries(opponentTimings)) {
+        if (turnNum !== undefined && turnNum !== '' && turnNum >= 1 && turnNum <= turnsList.length) {
+          if (!winsByTurn.has(turnNum)) winsByTurn.set(turnNum, []);
+          winsByTurn.get(turnNum).push(routeName);
+          totalWins++;
+        }
+      }
+
+      if (clearWinsBtn) {
+        if (totalWins > 0) clearWinsBtn.classList.remove('hidden');
+        else clearWinsBtn.classList.add('hidden');
+      }
 
       const validation = getDeckValidation();
       const errorByIndex = new Map();
@@ -448,8 +684,11 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
       container.innerHTML = '';
       turnsList.forEach((card, idx) => {
+        const turnNum = idx + 1;
         const chip = document.createElement('div');
         const errMsg = errorByIndex.get(idx);
+        const turnWins = winsByTurn.get(turnNum) || [];
+
         let colorClass = "bg-blue-600/20 text-blue-300 border-blue-500/30";
         if (card === "6") colorClass = "bg-fuchsia-600/20 text-fuchsia-300 border-fuchsia-500/30";
         if (card.startsWith("S")) colorClass = "bg-amber-600/20 text-amber-300 border-amber-500/30";
@@ -462,15 +701,50 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         }
 
         const label = card === "6" ? "6 ↻" : card;
-        chip.className = `flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${colorClass}`;
+        chip.className = `flex items-center flex-wrap gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border ${colorClass}`;
+
+        const winsHtml = turnWins.map(rName => {
+          const shortLbl = getShortRouteLabel(rName);
+          return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/40 text-[10px] font-bold leading-none" title="Opponent completed ${rName} on Turn #${turnNum}">
+            <span>🏆${shortLbl}</span>
+            <button type="button" class="btn-remove-opp-win hover:text-white ml-0.5 leading-none" data-route="${rName}" title="Remove opponent win (${rName})">&times;</button>
+          </span>`;
+        }).join('');
+
         chip.innerHTML = `
-          <span>${errMsg ? '⚠ ' : ''}#${idx + 1}: ${label}</span>
-          <button class="hover:text-white transition ml-1" data-idx="${idx}">&times;</button>
+          <span>${errMsg ? '⚠ ' : ''}#${turnNum}: ${label}</span>
+          ${winsHtml}
+          <button type="button" class="btn-chip-opp px-1 py-0.5 rounded text-[10px] leading-none bg-slate-900/50 hover:bg-amber-500/30 text-amber-300/80 hover:text-amber-200 border border-amber-500/20 transition" title="Add/edit opponent route win on Turn #${turnNum}">+🏆</button>
+          <button type="button" class="btn-remove-turn hover:text-white transition ml-0.5 leading-none" title="Remove Turn #${turnNum}">&times;</button>
         `;
-        chip.querySelector('button').addEventListener('click', () => {
+
+        chip.querySelectorAll('.btn-remove-opp-win').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            delete opponentTimings[btn.dataset.route];
+            renderTurns();
+          });
+        });
+
+        chip.querySelector('.btn-chip-opp').addEventListener('click', (e) => {
+          e.stopPropagation();
+          openOppPicker(turnNum, e.currentTarget);
+        });
+
+        chip.querySelector('.btn-remove-turn').addEventListener('click', () => {
+          closeOppPicker();
           turnsList.splice(idx, 1);
+          // Keep opponent wins attached to their respective chips when earlier turns are removed
+          for (const [rName, t] of Object.entries(opponentTimings)) {
+            if (t === turnNum) {
+              delete opponentTimings[rName];
+            } else if (t > turnNum) {
+              opponentTimings[rName] = t - 1;
+            }
+          }
           renderTurns();
         });
+
         container.appendChild(chip);
       });
     }
@@ -491,7 +765,9 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
         textarea.classList.add('hidden');
         preview.classList.remove('hidden');
         btn.textContent = 'Edit Raw Text';
+        closeOppPicker();
         renderMap();
+        renderTurns();
       }
     });
 
@@ -505,16 +781,17 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
 
     // Clear turns
     document.getElementById('btn-clear-turns').addEventListener('click', () => {
+      closeOppPicker();
       turnsList = [];
+      opponentTimings = {};
       renderTurns();
     });
 
     // Clear all opponent timings
     document.getElementById('btn-clear-opponents').addEventListener('click', () => {
+      closeOppPicker();
       opponentTimings = {};
-      document.querySelectorAll('.opp-input').forEach(inp => {
-        inp.value = '';
-      });
+      renderTurns();
     });
 
     // Re-evaluate deck button states when validation toggle changes
@@ -532,7 +809,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       text += `[SETTINGS]\nallow_short_use: ${!strict}\nmax_states: ${maxStates}\nvalidate_deck: ${validateDeck}\n\n`;
       text += `[OPPONENTS]\n`;
       for (const [r, t] of Object.entries(opponentTimings)) {
-        if (t !== undefined && t !== '') {
+        if (t !== undefined && t !== '' && t >= 1 && t <= turnsList.length) {
           text += `${r} : ${t}\n`;
         }
       }
