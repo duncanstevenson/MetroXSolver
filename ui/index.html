@@ -31,8 +31,8 @@
       <div class="flex items-center gap-2">
         <label for="select-map-preset" class="text-xs text-slate-400 font-medium">Preset:</label>
         <select id="select-map-preset" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 focus:outline-none focus:border-teal-500 transition cursor-pointer">
-          <option value="metro_city" selected>Metro City (Official)</option>
-          <option value="tube_town">Tube Town (Official)</option>
+          <option value="tokyo" selected>Tokyo / Metro City (OKAZU)</option>
+          <option value="osaka">Osaka / Tube Town (OKAZU)</option>
           <option value="sample">Sample Test Map</option>
         </select>
       </div>
@@ -222,31 +222,31 @@
 
   <script>
     const MAP_PRESETS = {
-      metro_city: {
-        name: "Metro City (Official)",
-        raw: `LineA | 2 | 2 | 1 | A1 A2 S_AB1 S_AB2 S_AB3 S_AC S_AD S_AE S_AFG
-LineB | 2 | 4 | 2 | B1 S_AB1 S_AB2 S_AB3 B4 S_BC B5 B6 S_BE B7 B8 S_TERM_B
-LineC | 3 | 7 | 5 | C1 C2 S_AC C3 S_CD C4 C5 S_CE C6 S_CF C7 C8 S_TERM_C
-LineD | 3 | 5 | 3 | D1 D2 S_AD S_CD D3 D4 S_DF D5 D6 D7 S_TERM_D
-LineE | 3 | 4 | 2 | E1 E2 S_AE S_BE S_CE E3 E4 E5 E6 S_TERM_E
-LineF | 2 | 4 | 2 | F1 S_AFG F2 S_CF S_DF F3 F4 F5 S_TERM_F
-LineG | 2 | 5 | 3 | G1 G2 S_AFG G3 G4 G5 G6 G7 G8 S_TERM_G
-LineH | 3 | 6 | 4 | H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 S_TERM_H
-LineI | 3 | 4 | 2 | I1 I2 I3 I4 I5 I6 I7 I8 S_TERM_I`,
-        opponents: { "LineA": 6, "LineC": 10 }
+      tokyo: {
+        name: "Tokyo / Metro City (OKAZU)",
+        raw: `Fukutoshin (F) | 2 | 2 | 1 | S_FY1 S_FY2 S_FY3 S_FY4 S_FY5 S_FYM F7 F8 S_FM S_FC S_FZG
+Yurakucho (Y) | 2 | 4 | 2 | S_FY1 S_FY2 S_FY3 S_FY4 S_FY5 S_FYM Y7 S_YTN S_YN S_YMNZG S_YCH Y12 Y13 Y14
+Tozai (T) | 3 | 7 | 5 | T1 T2 T3 S_YTN S_TZ S_MCTZ S_TG S_TH T9 T10 T11 T12 T13 T14
+Marunouchi (M) | 3 | 5 | 3 | M1 M2 M3 M4 S_FM S_MN S_YMNZG S_MCGN S_MCH S_MGH S_MCTZ S_MC M13 S_MN2 M15 S_FYM
+Chiyoda (C) | 3 | 4 | 2 | C1 S_FC S_CZG C4 S_MCGN S_MCH S_YCH S_MCTZ S_MC C10 C11 C12 S_CH C14
+Hanzomon (Z) | 2 | 4 | 2 | S_FZG S_CZG S_ZG S_YMNZG S_TZ Z6 S_MCTZ S_ZG2 Z9 Z10 Z11
+Ginza (G) | 2 | 5 | 3 | S_FZG S_CZG S_ZG S_YMNZG S_MCGN G6 S_MGH S_TG S_ZG2 S_GH1 S_GH2 G12 G13
+Hibiya (H) | 3 | 6 | 4 | H1 H2 H3 S_MCH S_YCH S_MGH H7 H8 S_TH H10 S_GH1 S_GH2 H13 S_CH
+Namboku (N) | 3 | 4 | 2 | N1 N2 N3 S_MCGN S_YMNZG S_MN S_YN S_YTN S_MN2 N10 N11 N12 N13`,
+        opponents: { "Fukutoshin (F)": 6, "Tozai (T)": 10 }
       },
-      tube_town: {
-        name: "Tube Town (Official)",
-        raw: `LineJ | 3 | 6 | 4 | J1 J2 S_JK S_JL S_JM J5 S_JO J7 S_JR J9
-LineK | 2 | 3 | 2 | K1 S_JK K3 S_KL S_KM K5 S_KO
-LineL | 3 | 4 | 2 | L1 S_JL S_KL L4 S_LM L6 S_LO S_LR S_TERM_L
-LineM | 2 | 5 | 3 | M1 M2 S_MN M4 S_JM S_KM S_LM M7 S_MO S_MR S_TERM_M
-LineN | 2 | 2 | 1 | N1 N2 S_MN N4 N5 N6 S_NO N8
-LineO | 3 | 4 | 2 | O1 O2 S_JO S_KO S_LO S_MO S_NO O7 S_TERM_O
-LineP | 2 | 4 | 2 | P1 P2 S_PQ P4 S_PR P6 P7 S_TERM_P
-LineQ | 2 | 4 | 2 | Q1 S_PQ Q3 Q4 S_QR Q6 S_TERM_Q
-LineR | 4 | 7 | 5 | R1 R2 S_PR S_QR R5 S_JR S_LR S_MR R8 R9 R10 S_TERM_R`,
-        opponents: { "LineR": 10, "LineJ": 8 }
+      osaka: {
+        name: "Osaka / Tube Town (OKAZU)",
+        raw: `Midosuji (M) | 3 | 6 | 4 | M1 M2 M3 M4 S_MYC S_MYN S_MYS S_MY S_MK S_MT M11 M12 M13 M14
+Yotsubashi (Y) | 2 | 3 | 2 | Y1 Y2 S_MYC S_MYN S_MYS S_MY Y7 Y8 S_YP
+Sennichimae (S) | 3 | 3 | 2 | S1 S_SC S_SN S4 S_MYS S_KS S_TS S8 S_IS S10 S11
+Chuo (C) | 2 | 5 | 3 | S_CP C2 C3 S_SC S_MYC S_KC S_TC S_NC S_IC C10 C11
+New tram (P) | 2 | 2 | 1 | S_CP P2 P3 P4 P5 S_YP
+Nagahori Tsurumi-ryokuchi (N) | 3 | 4 | 2 | N1 S_SN N3 S_MYN S_KN N6 S_TN N8 S_NC N10 S_IN N12 N13
+Sakaisuji (K) | 2 | 4 | 2 | S_KT1 K2 S_KT2 K4 S_KC S_KN S_KS K8 S_MK K10
+Imazatosuji (I) | 2 | 4 | 2 | I1 I2 S_IT I4 I5 S_IN I7 S_IC S_IS
+Tanimachi (T) | 4 | 7 | 5 | T1 S_IT T3 T4 S_KT1 T6 S_KT2 T8 S_TC S_TN S_TS T12 S_MT T14 T15 T16 T17 T18`,
+        opponents: { "Tanimachi (T)": 10, "Midosuji (M)": 8 }
       },
       sample: {
         name: "Sample Test Map",
@@ -263,9 +263,9 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
     };
 
     // State management
-    let currentPreset = 'metro_city';
-    let rawMapText = MAP_PRESETS.metro_city.raw;
-    let opponentTimings = Object.assign({}, MAP_PRESETS.metro_city.opponents);
+    let currentPreset = 'tokyo';
+    let rawMapText = MAP_PRESETS.tokyo.raw;
+    let opponentTimings = Object.assign({}, MAP_PRESETS.tokyo.opponents);
     let turnsList = ["3", "4", "S2", "T", "5", "FREE", "6", "2", "S3", "T", "4", "3", "5", "2", "4", "3", "S2", "4", "3"];
 
     function loadPreset(presetKey) {

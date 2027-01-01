@@ -1,0 +1,27 @@
+# ===================================================================
+# METRO X - TOKYO MAP (Official OKAZU Brand Map / Gamewright "Metro City")
+# 9 Lines | 23 Train Car Windows | 77 Unique Stations
+# ===================================================================
+
+[MAP]
+# Format: RouteName | Windows | GoldBonus | SilverBonus | StationIDs (Start -> End)
+Fukutoshin (F) | 2 | 2 | 1 | S_FY1 S_FY2 S_FY3 S_FY4 S_FY5 S_FYM F7 F8 S_FM S_FC S_FZG
+Yurakucho (Y)  | 2 | 4 | 2 | S_FY1 S_FY2 S_FY3 S_FY4 S_FY5 S_FYM Y7 S_YTN S_YN S_YMNZG S_YCH Y12 Y13 Y14
+Tozai (T)      | 3 | 7 | 5 | T1 T2 T3 S_YTN S_TZ S_MCTZ S_TG S_TH T9 T10 T11 T12 T13 T14
+Marunouchi (M) | 3 | 5 | 3 | M1 M2 M3 M4 S_FM S_MN S_YMNZG S_MCGN S_MCH S_MGH S_MCTZ S_MC M13 S_MN2 M15 S_FYM
+Chiyoda (C)    | 3 | 4 | 2 | C1 S_FC S_CZG C4 S_MCGN S_MCH S_YCH S_MCTZ S_MC C10 C11 C12 S_CH C14
+Hanzomon (Z)   | 2 | 4 | 2 | S_FZG S_CZG S_ZG S_YMNZG S_TZ Z6 S_MCTZ S_ZG2 Z9 Z10 Z11
+Ginza (G)      | 2 | 5 | 3 | S_FZG S_CZG S_ZG S_YMNZG S_MCGN G6 S_MGH S_TG S_ZG2 S_GH1 S_GH2 G12 G13
+Hibiya (H)     | 3 | 6 | 4 | H1 H2 H3 S_MCH S_YCH S_MGH H7 H8 S_TH H10 S_GH1 S_GH2 H13 S_CH
+Namboku (N)    | 3 | 4 | 2 | N1 N2 N3 S_MCGN S_YMNZG S_MN S_YN S_YTN S_MN2 N10 N11 N12 N13
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: true
+
+[OPPONENTS]
+# Enter turn numbers when opponents complete routes (e.g. Fukutoshin (F) : 6)
+
+[TURNS]
+# Enter transit cards sequence here
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3

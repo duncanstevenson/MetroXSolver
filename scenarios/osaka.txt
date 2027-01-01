@@ -1,0 +1,27 @@
+# ===================================================================
+# METRO X - OSAKA MAP (Official OKAZU Brand Map / Gamewright "Tube Town")
+# 9 Lines | 23 Train Car Windows | 75 Unique Stations
+# ===================================================================
+
+[MAP]
+# Format: RouteName | Windows | GoldBonus | SilverBonus | StationIDs (Start -> End)
+Midosuji (M)                  | 3 | 6 | 4 | M1 M2 M3 M4 S_MYC S_MYN S_MYS S_MY S_MK S_MT M11 M12 M13 M14
+Yotsubashi (Y)                | 2 | 3 | 2 | Y1 Y2 S_MYC S_MYN S_MYS S_MY Y7 Y8 S_YP
+Sennichimae (S)               | 3 | 3 | 2 | S1 S_SC S_SN S4 S_MYS S_KS S_TS S8 S_IS S10 S11
+Chuo (C)                      | 2 | 5 | 3 | S_CP C2 C3 S_SC S_MYC S_KC S_TC S_NC S_IC C10 C11
+New tram (P)                  | 2 | 2 | 1 | S_CP P2 P3 P4 P5 S_YP
+Nagahori Tsurumi-ryokuchi (N) | 3 | 4 | 2 | N1 S_SN N3 S_MYN S_KN N6 S_TN N8 S_NC N10 S_IN N12 N13
+Sakaisuji (K)                 | 2 | 4 | 2 | S_KT1 K2 S_KT2 K4 S_KC S_KN S_KS K8 S_MK K10
+Imazatosuji (I)               | 2 | 4 | 2 | I1 I2 S_IT I4 I5 S_IN I7 S_IC S_IS
+Tanimachi (T)                 | 4 | 7 | 5 | T1 S_IT T3 T4 S_KT1 T6 S_KT2 T8 S_TC S_TN S_TS T12 S_MT T14 T15 T16 T17 T18
+
+[SETTINGS]
+allow_short_use: true
+validate_deck: true
+
+[OPPONENTS]
+# Enter turn numbers when opponents complete routes (e.g. Midosuji (M) : 8)
+
+[TURNS]
+# Enter transit cards sequence here
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3

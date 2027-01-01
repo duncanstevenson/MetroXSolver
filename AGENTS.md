@@ -22,7 +22,7 @@ The project maintains **two feature-parity engines**:
 | `ui/index.html` | Tailwind-styled Web Studio UI with official map presets, opponent completion timings, raw map editor, turn builder with live per-card remaining deck counts and inline validation feedback, solver settings, `.txt` export, and client-side solve with `/api/solve` fallback. |
 | `index.html` | Root redirect to `ui/index.html` for GitHub Pages deployment. |
 | `server.py` | Optional local Python HTTP server serving `ui/` on `http://localhost:8000` with `POST /api/solve` delegating to `metrox_solver.exe --json`. |
-| `scenarios/` | Built-in scenarios (`metro_city.txt`, `tube_town.txt`, `sample_game.txt`, `test_timing.txt`). |
+| `scenarios/` | Built-in scenarios (`tokyo.txt`, `osaka.txt`, `sample_game.txt`, `test_timing.txt`). |
 | `tests/test_cpp.cpp` | C++ unit & integration test suite (zero external dependencies). |
 | `tests/test.js` | Matching JavaScript test suite (Node.js & browser compatible). |
 | `tests/test_js.html` | Browser/headless runner for `tests/test.js`. |
@@ -56,8 +56,8 @@ g++ -O3 -std=c++20 -I src src/main.cpp -o metrox_solver.exe
 python run_tests.py
 
 # Run CLI solver
-.\metrox_solver.exe scenarios/metro_city.txt
-.\metrox_solver.exe scenarios/tube_town.txt --strict --max-states 500000
+.\metrox_solver.exe scenarios/tokyo.txt
+.\metrox_solver.exe scenarios/osaka.txt --strict --max-states 500000
 .\metrox_solver.exe scenarios/sample_game.txt --no-deck-validation
 
 # Serve Web Studio locally (optional)
