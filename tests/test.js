@@ -353,6 +353,103 @@ max_states: 50
     assertTrue(solOption.states_evaluated <= 25);
   });
 
+  // Test 13: Transit deck validation - valid sequences and '6' reshuffle
+  test("test_deck_validation_valid_and_reshuffle", () => {
+    const fullCycle = [
+      "2", "2",
+      "3", "3", "3", "3",
+      "4", "4", "4", "4",
+      "5", "5",
+      "S2", "S2",
+      "S3",
+      "T", "T", "T",
+      "FREE",
+      "6"
+    ];
+    const res = engine.validateTurnSequence(fullCycle);
+    assertTrue(res.valid, "Full 20-card deck ending with 6 must be valid");
+    assertEqual(res.errors.length, 0);
+    assertEqual(res.shuffle_cycles, 2);
+    assertEqual(res.remaining_counts['2'], 2);
+    assertEqual(res.remaining_counts['3'], 4);
+    assertEqual(res.remaining_counts['4'], 4);
+    assertEqual(res.remaining_counts['5'], 2);
+    assertEqual(res.remaining_counts['6'], 1);
+    assertEqual(res.remaining_counts['S2'], 2);
+    assertEqual(res.remaining_counts['S3'], 1);
+    assertEqual(res.remaining_counts['TRANSFER'], 3);
+    assertEqual(res.remaining_counts['FREE'], 1);
+
+    const multiRes = engine.validateTurnSequence(["2", "2", "FREE", "6", "2", "2", "FREE", "6", "S3"]);
+    assertTrue(multiRes.valid, "Multi-cycle sequence with 6 reshuffles must be valid");
+    assertEqual(multiRes.shuffle_cycles, 3);
+    assertEqual(multiRes.remaining_counts['S3'], 0);
+  });
+
+  // Test 14: Transit deck validation - rejects invalid counts and unknown cards
+  test("test_deck_validation_invalid_sequences", () => {
+    const r1 = engine.validateTurnSequence(["2", "2", "2"]);
+    assertTrue(!r1.valid, "Three 2s without reshuffle must be invalid");
+    assertEqual(r1.errors.length, 1);
+    assertEqual(r1.errors[0].turn, 3);
+    assertTrue(r1.summary.length > 0);
+
+    const r2 = engine.validateTurnSequence(["FREE", "3", "FREE"]);
+    assertTrue(!r2.valid, "Two FREEs without reshuffle must be invalid");
+    assertEqual(r2.errors[0].turn, 3);
+
+    const r3 = engine.validateTurnSequence(["T", "T", "T", "T"]);
+    assertTrue(!r3.valid, "Four TRANSFERs without reshuffle must be invalid");
+    assertEqual(r3.errors[0].turn, 4);
+
+    const r4 = engine.validateTurnSequence(["3", "7", "S4"]);
+    assertTrue(!r4.valid, "Cards 7 and S4 are not in the Transit deck");
+    assertEqual(r4.errors.length, 2);
+    assertEqual(r4.errors[0].turn, 2);
+    assertEqual(r4.errors[1].turn, 3);
+  });
+
+  // Test 15: Solver enforces deck validation by default and supports opt-out
+  test("test_deck_validation_solver_enforcement_and_opt_out", () => {
+    const invalidDefault = `
+[MAP]
+LineA | 3 | 6 | 3 | S1 S2 S3 S4 S5 S6
+
+[TURNS]
+2 2 2
+`;
+    const scStrict = engine.parseScenario(invalidDefault);
+    assertEqual(scStrict.settings.validate_deck, true);
+
+    let threw = false;
+    try {
+      engine.solveMetroX(invalidDefault);
+    } catch (e) {
+      threw = true;
+    }
+    assertTrue(threw, "solveMetroX must throw on invalid deck sequence by default");
+
+    // Opt-out via solveMetroX option
+    const solOpt = engine.solveMetroX(invalidDefault, { validate_deck: false });
+    assertEqual(solOpt.total_score, 6);
+
+    // Opt-out via [SETTINGS]
+    const invalidOptOut = `
+[MAP]
+LineA | 3 | 6 | 3 | S1 S2 S3 S4 S5 S6
+
+[SETTINGS]
+validate_deck: false
+
+[TURNS]
+2 2 2
+`;
+    const scOptOut = engine.parseScenario(invalidOptOut);
+    assertEqual(scOptOut.settings.validate_deck, false);
+    const solSettings = engine.solveMetroX(invalidOptOut);
+    assertEqual(solSettings.total_score, 6);
+  });
+
   function runAll() {
     const outputLines = [
       "========================================",

@@ -121,6 +121,10 @@ inline Scenario parse_scenario_stream(std::istream& is) {
                     scenario.settings.allow_short_use = !(val == "true" || val == "1" || val == "yes");
                 } else if (key == "max_states" || key == "max_states_budget" || key == "budget" || key == "states_budget") {
                     scenario.settings.max_states = std::stoull(val);
+                } else if (key == "validate_deck" || key == "deck_validation" || key == "validate_turns") {
+                    scenario.settings.validate_deck = (val == "true" || val == "1" || val == "yes");
+                } else if (key == "skip_deck_validation" || key == "disable_deck_validation" || key == "no_deck_validation") {
+                    scenario.settings.validate_deck = !(val == "true" || val == "1" || val == "yes");
                 }
             }
         } else if (current_section == "TURNS") {

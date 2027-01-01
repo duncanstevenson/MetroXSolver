@@ -50,6 +50,10 @@ void print_map_summary(const Scenario& sc) {
               << "\n";
     std::cout << "  Search state budget:             "
               << (sc.settings.max_states == 0 ? "UNLIMITED" : std::to_string(sc.settings.max_states) + " states")
+              << "\n";
+    std::cout << "  Transit deck validation:         "
+              << (sc.settings.validate_deck ? "STRICT (20-card deck + '6' reshuffle)"
+                                            : "DISABLED (synthetic/custom sequence allowed)")
               << "\n\n";
 }
 
@@ -167,6 +171,8 @@ int main(int argc, char* argv[]) {
     bool cli_allow_short_use = true;
     bool cli_override_max_states = false;
     uint64_t cli_max_states = 250000;
+    bool cli_override_validate_deck = false;
+    bool cli_validate_deck = true;
     bool output_json = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -182,6 +188,12 @@ int main(int argc, char* argv[]) {
         } else if ((arg == "--max-states" || arg == "--budget" || arg == "-b") && i + 1 < argc) {
             cli_override_max_states = true;
             cli_max_states = std::stoull(argv[++i]);
+        } else if (arg == "--no-deck-validation" || arg == "--skip-deck-validation" || arg == "--ignore-deck") {
+            cli_override_validate_deck = true;
+            cli_validate_deck = false;
+        } else if (arg == "--validate-deck") {
+            cli_override_validate_deck = true;
+            cli_validate_deck = true;
         } else if (arg.rfind("--", 0) != 0) {
             scenario_path = arg;
         }
@@ -199,6 +211,16 @@ int main(int argc, char* argv[]) {
         }
         if (cli_override_max_states) {
             scenario.settings.max_states = cli_max_states;
+        }
+        if (cli_override_validate_deck) {
+            scenario.settings.validate_deck = cli_validate_deck;
+        }
+
+        if (scenario.settings.validate_deck) {
+            DeckValidationResult validation = validate_turn_sequence(scenario.turns);
+            if (!validation.valid) {
+                throw std::invalid_argument(validation.summary());
+            }
         }
 
         if (!output_json) {

@@ -51,6 +51,77 @@
     return '?';
   }
 
+  // Official OKAZU Brand 20-card Transit Deck composition
+  const TRANSIT_DECK_COUNTS = Object.freeze({
+    '2': 2,
+    '3': 4,
+    '4': 4,
+    '5': 2,
+    '6': 1,
+    'S2': 2,
+    'S3': 1,
+    'TRANSFER': 3,
+    'FREE': 1
+  });
+
+  function validateTurnSequence(turns) {
+    const remaining = Object.assign({}, TRANSIT_DECK_COUNTS);
+    const errors = [];
+    let shuffleCycles = 1;
+
+    for (let i = 0; i < turns.length; ++i) {
+      const raw = turns[i];
+      const card = (typeof raw === 'string') ? parseCardToken(raw) : raw;
+      const turnNum = i + 1;
+      const key = cardToString(card);
+
+      if (!Object.prototype.hasOwnProperty.call(TRANSIT_DECK_COUNTS, key)) {
+        errors.push({
+          turn: turnNum,
+          index: i,
+          card: key,
+          message: `Turn ${turnNum}: Card '${key}' is not in the official 20-card Metro X Transit deck.`
+        });
+        continue;
+      }
+
+      if (remaining[key] <= 0) {
+        errors.push({
+          turn: turnNum,
+          index: i,
+          card: key,
+          message: `Turn ${turnNum}: Card '${key}' exceeds available deck count (${TRANSIT_DECK_COUNTS[key]}x per shuffle cycle; cycle ${shuffleCycles} already used all copies before a '6' reshuffle).`
+        });
+        continue;
+      }
+
+      remaining[key]--;
+
+      // Drawing '6' (Re-Shuffle) resets the full 20-card Transit deck at end of turn
+      if (card.type === 'NUMBER' && card.value === 6) {
+        Object.assign(remaining, TRANSIT_DECK_COUNTS);
+        shuffleCycles++;
+      }
+    }
+
+    const valid = errors.length === 0;
+    let summary = '';
+    if (!valid) {
+      summary = `Invalid Transit deck sequence (${errors.length} ${errors.length === 1 ? 'error' : 'errors'}): ${errors[0].message}`;
+      if (errors.length > 1) {
+        summary += ` (+${errors.length - 1} more)`;
+      }
+    }
+
+    return {
+      valid,
+      errors,
+      shuffle_cycles: shuffleCycles,
+      remaining_counts: remaining,
+      summary
+    };
+  }
+
   function parseScenario(scenarioText) {
     const lines = scenarioText.split('\n');
     let currentSection = '';
@@ -60,6 +131,7 @@
     const turns = [];
     let allowShortUse = true;
     let maxStatesBudget = 250000;
+    let validateDeck = true;
 
     for (let rawLine of lines) {
       const line = rawLine.trim();
@@ -98,6 +170,10 @@
             allowShortUse = !(v === 'true' || v === '1' || v === 'yes');
           } else if (k === 'max_states' || k === 'max_states_budget' || k === 'budget' || k === 'states_budget') {
             maxStatesBudget = parseInt(v, 10);
+          } else if (k === 'validate_deck' || k === 'deck_validation' || k === 'validate_turns') {
+            validateDeck = (v === 'true' || v === '1' || v === 'yes');
+          } else if (k === 'skip_deck_validation' || k === 'disable_deck_validation' || k === 'no_deck_validation') {
+            validateDeck = !(v === 'true' || v === '1' || v === 'yes');
           }
         }
       } else if (currentSection === 'TURNS') {
@@ -170,7 +246,8 @@
       opponent_finish_turns: opponentFinishTurns,
       settings: {
         allow_short_use: allowShortUse,
-        max_states: maxStatesBudget
+        max_states: maxStatesBudget,
+        validate_deck: validateDeck
       }
     };
   }
@@ -598,6 +675,13 @@
     }
 
     solve() {
+      if (!this.settings || this.settings.validate_deck !== false) {
+        const validation = validateTurnSequence(this.scenario.turns);
+        if (!validation.valid) {
+          throw new Error(validation.summary);
+        }
+      }
+
       const startTime = performance.now();
 
       // Phase 1: Fast Beam Search warm-start
@@ -669,11 +753,16 @@
     if (options.max_states !== undefined) {
       scenario.settings.max_states = options.max_states;
     }
+    if (options.validate_deck !== undefined) {
+      scenario.settings.validate_deck = options.validate_deck;
+    }
     const solver = new MetroXSolver(scenario);
     return solver.solve();
   }
 
   return {
+    TRANSIT_DECK_COUNTS,
+    validateTurnSequence,
     parseScenario,
     parseCardToken,
     cardToString,

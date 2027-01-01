@@ -5,6 +5,7 @@
 #include <iostream>
 #include <chrono>
 #include <numeric>
+#include <stdexcept>
 
 struct Solution {
     int total_score = -9999;
@@ -58,6 +59,13 @@ public:
     }
 
     Solution solve(bool verbose = true) {
+        if (scenario.settings.validate_deck) {
+            DeckValidationResult validation = validate_turn_sequence(scenario.turns);
+            if (!validation.valid) {
+                throw std::invalid_argument(validation.summary());
+            }
+        }
+
         auto start_time = std::chrono::high_resolution_clock::now();
         
         // Phase 1: Fast Beam Search to establish a strong lower bound (LB)

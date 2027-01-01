@@ -22,4 +22,4 @@ LineE : 14
 
 [TURNS]
 # Complete sequence of Transit cards drawn in order
-3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 2 4 3
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3

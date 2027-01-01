@@ -56,7 +56,94 @@ struct GameMap {
 struct ScenarioSettings {
     bool allow_short_use = true; // If false, forces using all available squares (no voluntary underfilling)
     uint64_t max_states = 250000; // Search state budget (0 = unlimited search)
+    bool validate_deck = true; // Enforce OKAZU Brand 20-card Transit deck + 6 reshuffle rules
 };
+
+struct DeckValidationError {
+    int turn = 0; // 1-indexed turn number
+    std::string card;
+    std::string message;
+};
+
+struct DeckValidationResult {
+    bool valid = true;
+    std::vector<DeckValidationError> errors;
+    int shuffle_cycles = 1;
+    std::unordered_map<std::string, int> remaining_counts;
+
+    std::string summary() const {
+        if (valid || errors.empty()) return "";
+        std::string out = "Invalid Transit deck sequence (" + std::to_string(errors.size()) +
+                          (errors.size() == 1 ? " error): " : " errors): ") + errors[0].message;
+        if (errors.size() > 1) {
+            out += " (+" + std::to_string(errors.size() - 1) + " more)";
+        }
+        return out;
+    }
+};
+
+// Official OKAZU Brand 20-card Transit deck composition
+inline std::unordered_map<std::string, int> get_transit_deck_counts() {
+    return {
+        {"2", 2},
+        {"3", 4},
+        {"4", 4},
+        {"5", 2},
+        {"6", 1},
+        {"S2", 2},
+        {"S3", 1},
+        {"TRANSFER", 3},
+        {"FREE", 1}
+    };
+}
+
+inline DeckValidationResult validate_turn_sequence(const std::vector<Card>& turns) {
+    DeckValidationResult result;
+    const auto deck_counts = get_transit_deck_counts();
+    result.remaining_counts = deck_counts;
+    result.shuffle_cycles = 1;
+
+    for (size_t i = 0; i < turns.size(); ++i) {
+        const Card& card = turns[i];
+        int turn_num = static_cast<int>(i) + 1;
+        std::string key = card.to_string();
+
+        auto it = deck_counts.find(key);
+        if (it == deck_counts.end()) {
+            result.valid = false;
+            result.errors.push_back({
+                turn_num,
+                key,
+                "Turn " + std::to_string(turn_num) + ": Card '" + key +
+                    "' is not in the official 20-card Metro X Transit deck."
+            });
+            continue;
+        }
+
+        if (result.remaining_counts[key] <= 0) {
+            result.valid = false;
+            result.errors.push_back({
+                turn_num,
+                key,
+                "Turn " + std::to_string(turn_num) + ": Card '" + key +
+                    "' exceeds available deck count (" + std::to_string(it->second) +
+                    "x per shuffle cycle; cycle " + std::to_string(result.shuffle_cycles) +
+                    " already used all copies before a '6' reshuffle)."
+            });
+            continue;
+        }
+
+        result.remaining_counts[key]--;
+
+        // Drawing '6' (Re-Shuffle) resets the full 20-card Transit deck at end of turn
+        if (card.type == CardType::NUMBER && card.value == 6) {
+            result.remaining_counts = deck_counts;
+            result.shuffle_cycles++;
+        }
+    }
+
+    return result;
+}
 
 // Represents a step taken in the game
 struct Move {

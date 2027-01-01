@@ -98,6 +98,14 @@
           <input type="checkbox" id="setting-strict" class="w-4 h-4 accent-teal-500 rounded cursor-pointer">
         </label>
 
+        <label class="flex items-center justify-between cursor-pointer p-2.5 rounded-xl hover:bg-slate-800/50 transition">
+          <div>
+            <div class="text-sm font-medium text-slate-200">Validate Transit Deck (20-Card Rules)</div>
+            <div class="text-xs text-slate-400">Enforce OKAZU 20-card counts &amp; '6' reshuffle; uncheck for custom sequences</div>
+          </div>
+          <input type="checkbox" id="setting-validate-deck" checked class="w-4 h-4 accent-teal-500 rounded cursor-pointer">
+        </label>
+
         <div class="p-2.5 rounded-xl bg-slate-950/40 border border-slate-800/70 flex items-center justify-between gap-4">
           <div>
             <div class="text-sm font-medium text-slate-200">Max Search States Budget</div>
@@ -130,21 +138,42 @@
 
         <!-- Quick Add Buttons -->
         <div class="grid grid-cols-5 sm:grid-cols-9 gap-2 mb-4">
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition" data-card="2">2</button>
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition" data-card="3">3</button>
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition" data-card="4">4</button>
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition" data-card="5">5</button>
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition" data-card="6">6</button>
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition" data-card="S2">S2</button>
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition" data-card="S3">S3</button>
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 border border-purple-500/30 transition" data-card="T">TRANS</button>
-          <button class="btn-add-card px-2.5 py-2 text-xs font-bold rounded-xl bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 border border-emerald-500/30 transition" data-card="FREE">FREE</button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight" data-card="2">
+            <span>2</span><span class="deck-rem text-[10px] font-mono opacity-75">2/2</span>
+          </button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight" data-card="3">
+            <span>3</span><span class="deck-rem text-[10px] font-mono opacity-75">4/4</span>
+          </button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight" data-card="4">
+            <span>4</span><span class="deck-rem text-[10px] font-mono opacity-75">4/4</span>
+          </button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition flex flex-col items-center leading-tight" data-card="5">
+            <span>5</span><span class="deck-rem text-[10px] font-mono opacity-75">2/2</span>
+          </button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-fuchsia-600/20 text-fuchsia-300 hover:bg-fuchsia-600/30 border border-fuchsia-500/30 transition flex flex-col items-center leading-tight" data-card="6" title="Re-Shuffle card: resets all 20 Transit cards at end of turn">
+            <span>6 ↻</span><span class="deck-rem text-[10px] font-mono opacity-75">1/1</span>
+          </button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition flex flex-col items-center leading-tight" data-card="S2">
+            <span>S2</span><span class="deck-rem text-[10px] font-mono opacity-75">2/2</span>
+          </button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition flex flex-col items-center leading-tight" data-card="S3">
+            <span>S3</span><span class="deck-rem text-[10px] font-mono opacity-75">1/1</span>
+          </button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 border border-purple-500/30 transition flex flex-col items-center leading-tight" data-card="T">
+            <span>TRANS</span><span class="deck-rem text-[10px] font-mono opacity-75">3/3</span>
+          </button>
+          <button class="btn-add-card px-2 py-1.5 text-xs font-bold rounded-xl bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 border border-emerald-500/30 transition flex flex-col items-center leading-tight" data-card="FREE">
+            <span>FREE</span><span class="deck-rem text-[10px] font-mono opacity-75">1/1</span>
+          </button>
         </div>
 
         <!-- Turns Strip -->
         <div id="turns-container" class="flex flex-wrap gap-2 p-3 bg-slate-950 border border-slate-800 rounded-xl min-h-[5rem] max-h-40 overflow-y-auto items-center">
           <span id="turns-empty-placeholder" class="text-xs text-slate-500 italic">No cards added yet. Click buttons above.</span>
         </div>
+
+        <!-- Live Deck Validation Status -->
+        <div id="deck-validation-banner" class="mt-3 text-xs rounded-xl px-3 py-2 border hidden"></div>
       </section>
 
       <!-- Solution Output Section -->
@@ -237,7 +266,7 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
     let currentPreset = 'metro_city';
     let rawMapText = MAP_PRESETS.metro_city.raw;
     let opponentTimings = Object.assign({}, MAP_PRESETS.metro_city.opponents);
-    let turnsList = ["3", "4", "S2", "T", "5", "FREE", "6", "2", "S3", "T", "4", "3", "5", "2", "4", "3", "2", "4", "3"];
+    let turnsList = ["3", "4", "S2", "T", "5", "FREE", "6", "2", "S3", "T", "4", "3", "5", "2", "4", "3", "S2", "4", "3"];
 
     function loadPreset(presetKey) {
       if (!MAP_PRESETS[presetKey]) return;
@@ -334,11 +363,83 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       });
     }
 
+    function getDeckValidation() {
+      if (typeof MetroXEngine !== 'undefined' && MetroXEngine.validateTurnSequence) {
+        return MetroXEngine.validateTurnSequence(turnsList);
+      }
+      return { valid: true, errors: [], shuffle_cycles: 1, remaining_counts: {}, summary: '' };
+    }
+
+    function updateDeckControls(validation) {
+      const validateDeck = document.getElementById('setting-validate-deck').checked;
+      const deckCounts = (typeof MetroXEngine !== 'undefined' && MetroXEngine.TRANSIT_DECK_COUNTS)
+        ? MetroXEngine.TRANSIT_DECK_COUNTS
+        : {};
+
+      // Update per-card remaining badges & disabled state
+      document.querySelectorAll('.btn-add-card').forEach(btn => {
+        const raw = btn.dataset.card;
+        const key = raw === 'T' ? 'TRANSFER' : raw;
+        const maxCount = deckCounts[key];
+        const rem = validation.remaining_counts[key];
+        const remEl = btn.querySelector('.deck-rem');
+
+        if (remEl && maxCount !== undefined && rem !== undefined) {
+          remEl.textContent = `${rem}/${maxCount}`;
+        }
+
+        const depleted = (rem !== undefined && rem <= 0);
+        if (validateDeck && depleted) {
+          btn.disabled = true;
+          btn.classList.add('opacity-35', 'cursor-not-allowed');
+          btn.title = `0 copies of ${raw} left in cycle ${validation.shuffle_cycles} — draw 6 to reshuffle`;
+        } else {
+          btn.disabled = false;
+          btn.classList.remove('opacity-35', 'cursor-not-allowed');
+          btn.title = raw === '6'
+            ? "Re-Shuffle card: resets all 20 Transit cards at end of turn"
+            : `Add ${raw} (${rem}/${maxCount} left in current cycle)`;
+        }
+      });
+
+      // Update inline validation banner
+      const banner = document.getElementById('deck-validation-banner');
+      if (!banner) return;
+
+      if (turnsList.length === 0) {
+        banner.className = 'mt-3 text-xs rounded-xl px-3 py-2 border bg-slate-950/60 border-slate-800 text-slate-400';
+        banner.textContent = 'Cycle 1 • 20/20 cards remaining in OKAZU Transit deck';
+        return;
+      }
+
+      const cardsLeft = Object.values(validation.remaining_counts).reduce((a, b) => a + b, 0);
+
+      if (validation.valid) {
+        banner.className = 'mt-3 text-xs rounded-xl px-3 py-2 border bg-emerald-950/30 border-emerald-500/30 text-emerald-300 flex items-center justify-between';
+        banner.innerHTML = `<span>✓ Valid Transit deck sequence</span><span class="font-mono text-[11px] text-emerald-400/90">Cycle ${validation.shuffle_cycles} • ${cardsLeft}/20 left</span>`;
+      } else {
+        const previewErrors = validation.errors.slice(0, 3).map(e => `<li>• ${e.message}</li>`).join('');
+        const extraNote = validation.errors.length > 3 ? `<li class="opacity-80">…and ${validation.errors.length - 3} more error(s)</li>` : '';
+        if (validateDeck) {
+          banner.className = 'mt-3 text-xs rounded-xl px-3 py-2.5 border bg-rose-950/40 border-rose-500/40 text-rose-200 space-y-1';
+          banner.innerHTML = `<div class="font-semibold text-rose-300">⚠ Invalid Transit Deck Sequence (solving blocked while validation is on)</div><ul class="space-y-0.5 text-[11px]">${previewErrors}${extraNote}</ul>`;
+        } else {
+          banner.className = 'mt-3 text-xs rounded-xl px-3 py-2.5 border bg-amber-950/30 border-amber-500/40 text-amber-200 space-y-1';
+          banner.innerHTML = `<div class="font-semibold text-amber-300">⚠ Custom sequence bypasses 20-card deck rules (validation disabled)</div><ul class="space-y-0.5 text-[11px]">${previewErrors}${extraNote}</ul>`;
+        }
+      }
+    }
+
     function renderTurns() {
       const container = document.getElementById('turns-container');
-      const placeholder = document.getElementById('turns-empty-placeholder');
       const badge = document.getElementById('turn-count-badge');
       badge.textContent = `${turnsList.length} turns`;
+
+      const validation = getDeckValidation();
+      const errorByIndex = new Map();
+      validation.errors.forEach(err => errorByIndex.set(err.index, err.message));
+
+      updateDeckControls(validation);
 
       if (turnsList.length === 0) {
         container.innerHTML = '<span id="turns-empty-placeholder" class="text-xs text-slate-500 italic">No cards added yet. Click buttons above.</span>';
@@ -348,14 +449,22 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       container.innerHTML = '';
       turnsList.forEach((card, idx) => {
         const chip = document.createElement('div');
+        const errMsg = errorByIndex.get(idx);
         let colorClass = "bg-blue-600/20 text-blue-300 border-blue-500/30";
+        if (card === "6") colorClass = "bg-fuchsia-600/20 text-fuchsia-300 border-fuchsia-500/30";
         if (card.startsWith("S")) colorClass = "bg-amber-600/20 text-amber-300 border-amber-500/30";
         if (card === "T") colorClass = "bg-purple-600/20 text-purple-300 border-purple-500/30";
         if (card === "FREE") colorClass = "bg-emerald-600/20 text-emerald-300 border-emerald-500/30";
 
+        if (errMsg) {
+          colorClass = "bg-rose-600/30 text-rose-200 border-rose-500 ring-1 ring-rose-500/60";
+          chip.title = errMsg;
+        }
+
+        const label = card === "6" ? "6 ↻" : card;
         chip.className = `flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${colorClass}`;
         chip.innerHTML = `
-          <span>#${idx + 1}: ${card}</span>
+          <span>${errMsg ? '⚠ ' : ''}#${idx + 1}: ${label}</span>
           <button class="hover:text-white transition ml-1" data-idx="${idx}">&times;</button>
         `;
         chip.querySelector('button').addEventListener('click', () => {
@@ -408,13 +517,19 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       });
     });
 
+    // Re-evaluate deck button states when validation toggle changes
+    document.getElementById('setting-validate-deck').addEventListener('change', () => {
+      renderTurns();
+    });
+
     // Generate scenario string
     function buildScenarioString() {
       const strict = document.getElementById('setting-strict').checked;
+      const validateDeck = document.getElementById('setting-validate-deck').checked;
       const maxStatesInput = document.getElementById('setting-max-states');
       const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 250000;
       let text = `[MAP]\n${rawMapText.trim()}\n\n`;
-      text += `[SETTINGS]\nallow_short_use: ${!strict}\nmax_states: ${maxStates}\n\n`;
+      text += `[SETTINGS]\nallow_short_use: ${!strict}\nmax_states: ${maxStates}\nvalidate_deck: ${validateDeck}\n\n`;
       text += `[OPPONENTS]\n`;
       for (const [r, t] of Object.entries(opponentTimings)) {
         if (t !== undefined && t !== '') {
@@ -521,29 +636,42 @@ LineH | 3 | 9 | 4 | S29 S28 S10 S30 S31 S32`,
       }
 
       const statusEl = document.getElementById('solver-status');
+      const strict = document.getElementById('setting-strict').checked;
+      const validateDeck = document.getElementById('setting-validate-deck').checked;
+      const maxStatesInput = document.getElementById('setting-max-states');
+      const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 250000;
+
+      if (validateDeck) {
+        const validation = getDeckValidation();
+        if (!validation.valid) {
+          statusEl.textContent = validation.summary;
+          statusEl.className = "text-xs text-rose-400 font-semibold";
+          return;
+        }
+      }
+
       statusEl.textContent = "Computing optimal placements...";
       statusEl.className = "text-xs text-amber-400 font-semibold animate-pulse";
 
       const scenarioText = buildScenarioString();
-      const strict = document.getElementById('setting-strict').checked;
-      const maxStatesInput = document.getElementById('setting-max-states');
-      const maxStates = maxStatesInput ? (parseInt(maxStatesInput.value, 10) || 0) : 250000;
 
       // 1. Try pure client-side JavaScript engine (works on GitHub Pages, offline, zero server needed)
       if (typeof MetroXEngine !== 'undefined' && MetroXEngine.solveMetroX) {
-        try {
-          // Wrap in setTimeout to allow UI to render the 'Computing...' state
-          setTimeout(() => {
+        // Wrap in setTimeout to allow UI to render the 'Computing...' state
+        setTimeout(() => {
+          try {
             const data = MetroXEngine.solveMetroX(scenarioText, { 
               allow_short_use: !strict,
-              max_states: maxStates
+              max_states: maxStates,
+              validate_deck: validateDeck
             });
             renderSolution(data);
-          }, 20);
-          return;
-        } catch (err) {
-          console.warn("Client-side solver threw an error, trying backend API...", err);
-        }
+          } catch (err) {
+            statusEl.textContent = err.message || "Error running solver.";
+            statusEl.className = "text-xs text-rose-400 font-semibold";
+          }
+        }, 20);
+        return;
       }
 
       // 2. Fallback to backend API if running via server.py

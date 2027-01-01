@@ -376,6 +376,131 @@ bool test_custom_max_states_budget() {
     return true;
 }
 
+// Test 13: Transit deck validation - valid sequences and '6' reshuffle
+bool test_deck_validation_valid_and_reshuffle() {
+    // Full 20-card OKAZU deck drawn in one cycle ending with '6' reshuffle
+    std::vector<std::string> full_cycle_tokens = {
+        "2", "2",
+        "3", "3", "3", "3",
+        "4", "4", "4", "4",
+        "5", "5",
+        "S2", "S2",
+        "S3",
+        "T", "T", "T",
+        "FREE",
+        "6"
+    };
+    std::vector<Card> turns;
+    for (const auto& tok : full_cycle_tokens) turns.push_back(parse_card_token(tok));
+
+    DeckValidationResult res = validate_turn_sequence(turns);
+    ASSERT_TRUE(res.valid);
+    ASSERT_EQ((int)res.errors.size(), 0);
+    ASSERT_EQ(res.shuffle_cycles, 2);
+    ASSERT_EQ(res.remaining_counts["2"], 2);
+    ASSERT_EQ(res.remaining_counts["3"], 4);
+    ASSERT_EQ(res.remaining_counts["4"], 4);
+    ASSERT_EQ(res.remaining_counts["5"], 2);
+    ASSERT_EQ(res.remaining_counts["6"], 1);
+    ASSERT_EQ(res.remaining_counts["S2"], 2);
+    ASSERT_EQ(res.remaining_counts["S3"], 1);
+    ASSERT_EQ(res.remaining_counts["TRANSFER"], 3);
+    ASSERT_EQ(res.remaining_counts["FREE"], 1);
+
+    // Multi-cycle sequence with two '6' reshuffles
+    std::vector<std::string> multi_tokens = {"2", "2", "FREE", "6", "2", "2", "FREE", "6", "S3"};
+    std::vector<Card> multi_turns;
+    for (const auto& tok : multi_tokens) multi_turns.push_back(parse_card_token(tok));
+
+    DeckValidationResult multi_res = validate_turn_sequence(multi_turns);
+    ASSERT_TRUE(multi_res.valid);
+    ASSERT_EQ(multi_res.shuffle_cycles, 3);
+    ASSERT_EQ(multi_res.remaining_counts["S3"], 0);
+    return true;
+}
+
+// Test 14: Transit deck validation - rejects invalid counts and unknown cards
+bool test_deck_validation_invalid_sequences() {
+    // 3rd '2' without a '6' reshuffle
+    std::vector<Card> too_many_twos = {
+        parse_card_token("2"), parse_card_token("2"), parse_card_token("2")
+    };
+    DeckValidationResult r1 = validate_turn_sequence(too_many_twos);
+    ASSERT_TRUE(!r1.valid);
+    ASSERT_EQ((int)r1.errors.size(), 1);
+    ASSERT_EQ(r1.errors[0].turn, 3);
+    ASSERT_TRUE(!r1.summary().empty());
+
+    // 2nd FREE before reshuffle
+    std::vector<Card> two_frees = {
+        parse_card_token("FREE"), parse_card_token("3"), parse_card_token("FREE")
+    };
+    DeckValidationResult r2 = validate_turn_sequence(two_frees);
+    ASSERT_TRUE(!r2.valid);
+    ASSERT_EQ(r2.errors[0].turn, 3);
+
+    // 4th TRANSFER before reshuffle (OKAZU deck has 3x Transfer)
+    std::vector<Card> four_transfers = {
+        parse_card_token("T"), parse_card_token("T"), parse_card_token("T"), parse_card_token("T")
+    };
+    DeckValidationResult r3 = validate_turn_sequence(four_transfers);
+    ASSERT_TRUE(!r3.valid);
+    ASSERT_EQ(r3.errors[0].turn, 4);
+
+    // Non-existent card values (Number 7, Skip S4)
+    std::vector<Card> invalid_cards = {
+        parse_card_token("3"), parse_card_token("7"), parse_card_token("S4")
+    };
+    DeckValidationResult r4 = validate_turn_sequence(invalid_cards);
+    ASSERT_TRUE(!r4.valid);
+    ASSERT_EQ((int)r4.errors.size(), 2);
+    ASSERT_EQ(r4.errors[0].turn, 2);
+    ASSERT_EQ(r4.errors[1].turn, 3);
+
+    return true;
+}
+
+// Test 15: Solver enforces deck validation by default and supports opt-out
+bool test_deck_validation_solver_enforcement_and_opt_out() {
+    std::string invalid_default =
+        "[MAP]\n"
+        "LineA | 3 | 6 | 3 | S1 S2 S3 S4 S5 S6\n"
+        "\n"
+        "[TURNS]\n"
+        "2 2 2\n";
+
+    Scenario sc_strict = parse_scenario_string(invalid_default);
+    ASSERT_EQ(sc_strict.settings.validate_deck, true);
+
+    bool threw = false;
+    try {
+        MetroXSolver solver(sc_strict);
+        solver.solve(false);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    ASSERT_TRUE(threw);
+
+    // Opt-out via [SETTINGS]
+    std::string invalid_opt_out =
+        "[MAP]\n"
+        "LineA | 3 | 6 | 3 | S1 S2 S3 S4 S5 S6\n"
+        "\n"
+        "[SETTINGS]\n"
+        "validate_deck: false\n"
+        "\n"
+        "[TURNS]\n"
+        "2 2 2\n";
+
+    Scenario sc_opt_out = parse_scenario_string(invalid_opt_out);
+    ASSERT_EQ(sc_opt_out.settings.validate_deck, false);
+    MetroXSolver solver_opt_out(sc_opt_out);
+    Solution sol = solver_opt_out.solve(false);
+    ASSERT_EQ(sol.total_score, 6);
+
+    return true;
+}
+
 int main() {
     std::cout << "========================================\n";
     std::cout << "       METRO X C++ TEST SUITE           \n";
@@ -393,6 +518,9 @@ int main() {
     RUN_TEST(test_upper_bound_pruning_with_free_cards);
     RUN_TEST(test_end_to_end_solver);
     RUN_TEST(test_custom_max_states_budget);
+    RUN_TEST(test_deck_validation_valid_and_reshuffle);
+    RUN_TEST(test_deck_validation_invalid_sequences);
+    RUN_TEST(test_deck_validation_solver_enforcement_and_opt_out);
 
     std::cout << "========================================\n";
     std::cout << "Tests Passed: " << g_tests_passed << " / " << g_tests_run << "\n";
