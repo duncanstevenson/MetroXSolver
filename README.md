@@ -9,13 +9,14 @@ A high-performance C++20 solver that computes the theoretical maximum score for 
 - **Optimal Move Discovery:** Combines **Beam Search** (warm-start) with **Depth-First Branch and Bound (DFBnB)** and bitboard states to find the proven mathematical optimum in seconds.
 - **Opponent Timing Competition:** Takes opponent finish turns per route into account. If you complete a route on or before the opponent's completion turn, you receive the **Gold Diamond** bonus; otherwise you receive the **Silver/White Square** bonus.
 - **Full Rules Fidelity:** Accurately models Number cards, Skip cards, Transfer cards ($2 \times \text{degree}$), Free Space cards, route stop rules, train car window limits, and the official empty station penalty table.
+- **Transit Deck & Reshuffle Validation:** Enforces the 20-card OKAZU Brand Transit deck composition (`2`×2, `3`×4, `4`×4, `5`×2, `6`×1 reshuffle, `S2`×2, `S3`×1, `TRANSFER`×3, `FREE`×1) and `'6'`-triggered deck reshuffles by default, with live remaining-card tracking in the Web Studio UI and an opt-out setting/flag for synthetic test sequences.
 - **Human-Readable Playbook:** Outputs a turn-by-turn log showing which route to play, which stations to cross off or transfer, and when route completion bonuses are triggered.
 
 ---
 
 ## File Format (`scenarios/*.txt`)
 
-Each scenario file contains three sections:
+Each scenario file contains up to four sections:
 
 ```text
 [MAP]
@@ -32,6 +33,9 @@ allow_short_use: true
 # Search state budget limit (default: 250000, 0 = unlimited)
 max_states: 250000
 
+# Validate turn sequence against the 20-card Transit deck + '6' reshuffle (default: true)
+validate_deck: true
+
 [OPPONENTS]
 # RouteName : turn_completed (1-indexed)
 # If omitted or unlisted, defaults to None (Gold is always available)
@@ -41,11 +45,11 @@ LineE : 14
 
 [TURNS]
 # Space-separated transit cards in drawn order:
-# Numbers: 2, 3, 4, 5, 6
-# Skips: S2, S3
-# Transfers: T or TRANSFER
-# Free Space: FREE
-3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 2 4 3
+# Numbers: 2 (x2), 3 (x4), 4 (x4), 5 (x2), 6 (x1, Re-Shuffle)
+# Skips: S2 (x2), S3 (x1)
+# Transfers: T or TRANSFER (x3)
+# Free Space: FREE (x1)
+3 4 S2 T 5 FREE 6 2 S3 T 4 3 5 2 4 3 S2 4 3
 ```
 
 ---
@@ -68,6 +72,9 @@ g++ -O3 -std=c++20 -I src src/main.cpp -o metrox_solver.exe
 
 # Custom search state budget (e.g. 500,000 states, or 0 for unlimited)
 .\metrox_solver.exe scenarios/sample_game.txt --max-states 500000
+
+# Disable 20-card Transit deck validation for custom/synthetic turn sequences
+.\metrox_solver.exe scenarios/sample_game.txt --no-deck-validation
 ```
 
 ---
@@ -115,8 +122,16 @@ LineB | 2 | 6 | 3 | S5 S2 S6
 3 4
 `;
 
+// Validate a turn sequence directly:
+const check = MetroXEngine.validateTurnSequence(["3", "4", "6", "3"]);
+console.log("Valid:", check.valid, "Remaining:", check.remaining_counts);
+
 // Instant client-side solve (< 50ms):
-const solution = MetroXEngine.solveMetroX(scenario, { allow_short_use: true });
+const solution = MetroXEngine.solveMetroX(scenario, {
+  allow_short_use: true,
+  max_states: 250000,
+  validate_deck: true
+});
 console.log("Max Score:", solution.total_score);
 console.log("Playbook:", solution.playbook);
 ```
@@ -125,7 +140,7 @@ console.log("Playbook:", solution.playbook);
 
 ## Automated Tests
 
-Both the C++ optimizer and JavaScript engine include matching test suites covering game mechanics, card parsing, transfer hub scoring, voluntary underfilling, upper-bound dead route pruning with Free cards, and solver parity.
+Both the C++ optimizer and JavaScript engine include matching test suites covering game mechanics, card parsing, Transit deck and reshuffle validation, transfer hub scoring, voluntary underfilling, upper-bound dead route pruning with Free cards, custom state budgets, and solver parity.
 
 ### Run All Tests (Unified Runner)
 ```bash
